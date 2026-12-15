@@ -456,7 +456,7 @@ const FERT = {
     desc: '只对未成熟且「不是明日成熟」的作物有效：把当前这一茬的成熟日提前 1 天（后天熟→明天熟），之后各茬恢复原熟制。' }
 };
 const FERT_IDS = ['硕果', '精品', '速生'];
-const DEFAULT_ROWS = 6, DEFAULT_COLS = 15;   // 90格推荐：6×15，保留原5×15全部位置，新的一行加在下方
+const DEFAULT_ROWS = 9, DEFAULT_COLS = 10;   // 全新空白档默认就是全空90格的最优推荐形状9×10（不影响任何已有存档）
 
 const DEFAULT_CROPS = [
   { name: '小麦', days: 1, regrowDays: 1, cycles: 1 },
