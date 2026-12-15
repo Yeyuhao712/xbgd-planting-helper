@@ -3105,6 +3105,33 @@ function applyScheduledDataUpdates() {
   return r;
 }
 
+/* 2026-12-15 晚：在线/便携旧构建给全新访客生成的“原始空白档”是旧默认6×15。
+   已访问过一次的浏览器会把那份空档存进 localStorage，仅更新程序不会自动改尺寸。
+   这里仅识别“完全未被使用过的出厂空档”（无作物、库存全0、无历史、默认作物/规则、无形状调整记录），
+   把它一次性升级成最新默认9×10；任何有实际数据的旧存档都不触碰。 */
+const BLANK_SHAPE_FIX_ID = '2026-12-15-pristine-blank-to-9x10';
+function applyBlankShapeCorrection() {
+  if (!Array.isArray(state.appliedDataUpdates)) state.appliedDataUpdates = [];
+  if (state.appliedDataUpdates.includes(BLANK_SHAPE_FIX_ID)) return false;
+  if (state.schemaVersion !== 3 || state.legacy != null || state.landExpansion != null) return false;
+  if (state.rows !== 6 || state.cols !== 15 || state.day !== 1) return false;
+  if (!Array.isArray(state.board) || state.board.length !== 90) return false;
+  if (state.board.some(c => c.crop || c.fert || c.mut)) return false;
+  if (state.plantedDay !== 0 || state.appliedDataUpdates.length !== 0) return false;
+  if ((state.events || []).length || (state.harvests || []).length || (state.judgements || []).length ||
+      (state.kingTrials || []).length || (state.fertLog || []).length || (state.inventoryAudit || []).length ||
+      (state.conflicts || []).length || (state.anomalies || []).length || (state.revisions || []).length ||
+      (state.todayBuys || []).length || (state.noBuy || []).length) return false;
+  if (Object.keys(state.cropUse || {}).length || state.colPin.some(x => x != null)) return false;
+  if (state.rotDays !== 6) return false;
+  if (!state.inv || Object.values(state.inv).some(v => !v || Object.values(v).some(n => Number(n) !== 0))) return false;
+  if (JSON.stringify(state.crops) !== JSON.stringify(DEFAULT_CROPS.map(normalizeCrop))) return false;
+  if (JSON.stringify(state.rules) !== JSON.stringify(normalizeRules(null))) return false;
+  const ok = reshapeEmptyBoard(9, 10, '全新空白新档默认形状升级：旧版出厂空档6×15 → 最新推荐9×10；库存、规则、历史均未动。');
+  if (ok) state.appliedDataUpdates.push(BLANK_SHAPE_FIX_ID);
+  return ok;
+}
+
 
 /* =====================================================================
    06d · 全局自动存档：选择一次工作目录里的 JSON 文件，之后每次改动自动覆盖
@@ -3565,7 +3592,9 @@ function init() {
   try { patched = applyScheduledDataUpdates(); } catch (e) { console.warn('一次性数据更新失败', e); }
   let calendarFixed = false;
   try { calendarFixed = applyCalendarCorrection(); } catch (e) { console.warn('游戏日历校正失败', e); }
-  if (patched || calendarFixed) saveState();
+  let blankShapeFixed = false;
+  try { blankShapeFixed = applyBlankShapeCorrection(); } catch (e) { console.warn('空白新档形状升级失败', e); }
+  if (patched || calendarFixed || blankShapeFixed) saveState();
   bindPreviewMap();
   renderAll();
   try { initAutoSave(); } catch (e) { console.warn('初始化自动存档失败', e); }
@@ -3576,6 +3605,8 @@ function init() {
     setTimeout(() => toast(`已迁移到 v3：第 ${state.day} 天 · ${state.rows}×${state.cols}=${state.rows * state.cols} 格 · 变异记录 ${state.events.length} 条 · 旧普通收获 ${state.harvests.length} 条 · 异常 ${state.anomalies.length} 条。旧键 v1/v2 与原始文件都保留着。`, 5600), 350);
   } else if (calendarFixed) {
     setTimeout(() => toast(`游戏日期已校正：第 ${state.day} 天 = <b>${addDaysISO(state.startDate, state.day - 1)}</b>（每天 06:00 换日，第1天=${state.startDate}）。只改日期显示基准，不改第几天与历史记录。`, 4800), 350);
+  } else if (blankShapeFixed) {
+    setTimeout(() => toast('空白新档的默认田地已升级为最新的 <b>9×10=90格</b>（库存与历史未动）。', 3600), 350);
   }
   window.__XBGD__ = {
     get state() { return state; }, get preview() { return previewPlan; }, get ui() { return ui; },
@@ -3595,6 +3626,7 @@ function init() {
     , shovelAllSummary, shovelAllToWarehouse, shovelAllFromUI, applyScheduledDataUpdates, HANDOFF_SHOVEL_ID, reshapeEmptyBoard
     , autoSave, initAutoSave, connectAutoSave, authorizeAutoSave, syncAutoSaveNow, disconnectAutoSave, flushAutoSave, queueAutoSave, autoSavePanelHTML, serializeGlobalArchive
     , applyCalendarCorrection, CALENDAR_FIX_ID
+    , applyBlankShapeCorrection, BLANK_SHAPE_FIX_ID
   };
 }
 init();
