@@ -3472,7 +3472,7 @@ function normalizeHistorySnapshot(raw) {
     rows, cols, cells,
     inv: raw.inv && typeof raw.inv === 'object' && !Array.isArray(raw.inv) ? JSON.parse(JSON.stringify(raw.inv)) : null,
     note: String(raw.note || ''), baselineDay: raw.baselineDay == null ? null : Number(raw.baselineDay),
-    confirmedAt: raw.confirmedAt || null, confirmedBy: raw.confirmedBy || null, confirmationNote: String(raw.confirmationNote || '')
+    confirmedAt: raw.confirmedAt || null, confirmedBy: raw.confirmedBy || null, confirmationNote: String(raw.confirmationNote || ''), revision: Math.max(0, Math.trunc(Number(raw.revision) || 0))
   };
 }
 function normalizeDailyHistory(raw) {
@@ -3641,7 +3641,7 @@ function historyQuality(s) {
   if (s.source === 'captured') return 100000 + (Number(s.day) || 0);
   if (s.source === 'archive') return 90000 + (Number(s.day) || 0);
   let exact = 0, confirmed = 0, inferred = 0; for (const c of s.cells) { if (c.unknown) continue; if (c.inferred) inferred++; else if (c.confirmed) confirmed++; else exact++; }
-  return 10000 + exact * 10 + confirmed * 8 + inferred;
+  return 10000 + exact * 10 + confirmed * 8 + inferred + (Number(s.revision) || 0) * 500;
 }
 /** 合并历史补录：只动 dailyHistory，同一天只保留质量更高的一份。 */
 function mergeDailyHistory(external) {
