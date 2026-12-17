@@ -348,6 +348,53 @@ input[type=number]::-webkit-inner-spin-button{opacity:.45}
 .footer-note{font-size:11px;color:var(--faint);text-align:center;margin-top:18px;line-height:1.8}
 mark{background:#fff0bf;color:inherit;padding:0 2px;border-radius:3px}
 
+/* ---------- 每日历史 ---------- */
+.tab[data-tab="history"] .ic{background:#4a6580}
+.pill.blue{background:var(--st-soft);border-color:#bfd8e5;color:#215b77}
+.history-days{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.history-day{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fbfaf5;border-radius:10px;padding:6px 10px;cursor:pointer;font-family:inherit;color:#4e4434;transition:all .15s}
+.history-day:hover{border-color:#b9c6d2;background:#f4f7f8}
+.history-day.on{border-color:#4a6580;background:#eaf1f6;box-shadow:0 0 0 2px rgba(74,101,128,.12)}
+.history-day b{font-size:12.5px}.history-day span{font-size:11px;color:var(--muted)}
+.history-day .pill{margin:0;padding:0 6px;font-size:10px}
+.hsummary{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.hsum-box{min-width:118px;flex:1;background:#fbfaf5;border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+.hsum-box span{display:block;font-size:11px;color:var(--muted)}
+.hsum-box b{display:block;font-size:20px;line-height:1.35;color:#3d493e}
+.hsum-box b small{font-size:11px;font-weight:500;color:var(--muted)}
+.hsum-box.warn{background:#fff8e9;border-color:#ecd6ac}.hsum-box.warn b{color:#9a6614}
+.hchips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 11px}
+.hlabel{font-size:11px;color:var(--muted);margin-left:3px;margin-right:1px}
+.hlabel:first-child{margin-left:0}
+.hchip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:2px 8px;border-radius:20px;background:#fff;border:1px solid var(--line);color:#4d4537}
+.hchip b{font-weight:700}.hdot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.hboard-wrap{overflow-x:auto;padding:2px 0 4px}
+.hboard{display:grid;grid-template-columns:repeat(var(--hcols),minmax(48px,1fr));gap:6px;min-width:520px}
+.hcell{position:relative;min-height:61px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 4px 5px;border:1px solid rgba(86,73,49,.2);color:#29261f;overflow:hidden}
+.hmain{font-size:13px;font-weight:700;line-height:1.25;letter-spacing:.2px}
+.hmeta{font-size:9.5px;line-height:1.2;color:rgba(41,38,31,.72);white-space:nowrap}
+.hcell.history-empty{background:repeating-linear-gradient(135deg,rgba(210,197,169,.32),rgba(210,197,169,.32) 5px,rgba(246,238,215,.35) 5px,rgba(246,238,215,.35) 10px);color:#8b7e65;border-style:dashed;border-color:#cfc3a8}
+.hcell.history-empty .hmeta{font-size:10.5px;color:#8b7e65}
+.hcell.history-unknown{background:repeating-linear-gradient(135deg,#f1e9d8,#f1e9d8 5px,#e6dcc6 5px,#e6dcc6 10px);border:1px dashed #b8a98a;color:#837456}
+.hq{font-size:20px;font-weight:700;line-height:1;opacity:.75}
+.hcell.history-inferred{filter:saturate(.78);opacity:.86;border-style:dashed;border-color:rgba(105,75,37,.55)}
+.hcell.history-inferred.history-empty{opacity:.72}
+.hcell.history-held{box-shadow:inset 0 0 0 1.8px rgba(118,81,176,.72)}
+.hbadge{position:absolute;top:4px;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px;color:#fff;font-size:9.5px;font-weight:800;line-height:1;box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.hbadge.history-mut-badge{right:4px;background:#6f529e}
+.hbadge.history-infer-badge{left:4px;background:#9a6a22}
+.history-fertmark{position:absolute;left:4px;bottom:4px;width:17px;height:17px;font-size:9px;z-index:1}
+.history-held .history-fertmark{left:auto;right:4px}
+.hcell.history-hasfert .hmeta{color:rgba(41,38,31,.8)}
+.hlegend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:11px;color:#6e6351;margin:7px 0 11px}
+.hlegend span{display:inline-flex;align-items:center;gap:4px}
+.hmini-sample{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px;font-size:9px;font-weight:800;color:#fff}
+.hmini-sample.filled{background:#7E95EB}.hmini-sample.unknown{background:#e6dcc6;color:#837456;border:1px dashed #b8a98a}
+.hmini-badge{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px;color:#fff;font-size:9px;font-weight:800}
+.hmini-badge.mut{background:#6f529e}.hmini-badge.inf{background:#9a6a22}
+.hsummary-line{font-size:12.5px;line-height:1.9;color:#4f4636;margin:1px 0}
+.hsummary-line b{color:#3b3428}
+
 @media(max-width:960px){
   .grid2,.grid2.even{grid-template-columns:1fr}
   .prob-grid{grid-template-columns:1fr}
@@ -384,8 +431,9 @@ mark{background:#fff0bf;color:inherit;padding:0 2px;border-radius:3px}
     <button class="tab" data-tab="warehouse"><i class="ic">仓</i>仓库与熟制</button>
     <button class="tab" data-tab="fert"><i class="ic">肥</i>施肥记录</button>
     <button class="tab" data-tab="mark"><i class="ic">标</i>成熟标注 <span class="dot hidden" id="markDot">0</span></button>
-    <button class="tab" data-tab="stats"><i class="ic">率</i>概率统计</button>
-    <button class="tab" data-tab="rules"><i class="ic">规</i>规则与异常</button>
+<button class="tab" data-tab="stats"><i class="ic">率</i>概率统计</button>
+<button class="tab" data-tab="history"><i class="ic">史</i>每日历史</button>
+<button class="tab" data-tab="rules"><i class="ic">规</i>规则与异常</button>
   </nav>
 </header>
 
@@ -395,6 +443,7 @@ mark{background:#fff0bf;color:inherit;padding:0 2px;border-radius:3px}
   <section class="view" id="view-mark"></section>
   <section class="view" id="view-fert"></section>
   <section class="view" id="view-stats"></section>
+  <section class="view" id="view-history"></section>
   <section class="view" id="view-rules"></section>
   <div class="footer-note">纯本地网页 · 数据自动保存在本机浏览器；需要备份或搬移时点「导出存档」下载完整 JSON。当前规则来自你的整理，可能仍有误；与规则冲突的实测记录不会丢。</div>
 </main>
@@ -430,6 +479,7 @@ mark{background:#fff0bf;color:inherit;padding:0 2px;border-radius:3px}
 </div>
 
 <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
+<input type="file" id="historyImport" accept=".json,application/json" style="display:none">
 <div class="toast" id="toast"></div>
 
 <script>
@@ -551,7 +601,8 @@ const ui = {
   pendingPayload: null,
   pendingConflicts: null,
   previewMap: new Map(),
-  fertMode: '精品'
+  fertMode: '精品',
+  historyDay: null
 };
 
 /* ---------------- 规则 ---------------- */
@@ -628,7 +679,7 @@ function initialState() {
     colPin: new Array(cols).fill(null),
     cropUse: {}, rotDays: 6, noBuy: [], todayBuys: [], plantedDay: 0,
     rules: normalizeRules(null),
-    events: [], harvests: [], judgements: [], kingTrials: [], fertLog: [], inventoryAudit: [], appliedDataUpdates: [],
+    events: [], harvests: [], judgements: [], kingTrials: [], fertLog: [], inventoryAudit: [], appliedDataUpdates: [], dailyHistory: [],
     conflicts: [], anomalies: [], revisions: [],
     invUpdatedAt: null, savedAt: null,
     legacy: null
@@ -824,6 +875,7 @@ function hydrateV3(raw) {
   s.invUpdatedAt = s.invUpdatedAt || null; s.savedAt = s.savedAt || null;
   s.legacy = s.legacy || null;
   s.landExpansion = s.landExpansion || null;
+  s.dailyHistory = normalizeDailyHistory(s.dailyHistory);
   return s;
 }
 /** 统一入口：v3 直接清洗；v2 先升级；更老的无 schema 版本先 migrateV1 再升级。 */
@@ -3287,7 +3339,7 @@ async function initAutoSave() {
     autoSave.handle = h; autoSave.name = h.name || '已选文件';
     let perm = 'prompt';
     try { perm = typeof h.queryPermission === 'function' ? await h.queryPermission({ mode: 'readwrite' }) : 'granted'; } catch (e) { perm = 'prompt'; }
-    if (perm === 'granted') { autoSave.status = 'connected'; updateAutoSaveUI(); await flushAutoSave(); }
+    if (perm === 'granted') { autoSave.status = 'connected'; updateAutoSaveUI(); await pullHistoryFromConnectedFile(h); await flushAutoSave(); }
     else { autoSave.status = 'needs-permission'; updateAutoSaveUI(); }
   } catch (e) {
     console.warn('读取自动存档句柄失败', e);
@@ -3306,6 +3358,8 @@ async function connectAutoSave() {
     autoSave.handle = h; autoSave.name = h.name || '星布谷地_自动存档.json'; autoSave.status = 'connected'; autoSave.dirty = true; autoSave.lastError = null; autoSave.lastSync = null;
     try { await autoIdbSet(AUTO_KEY, h); } catch (e) { console.warn('保存文件句柄失败，本次会话仍可自动写', e); }
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    await pullHistoryFromConnectedFile(h);
+    clearTimeout(autoSave.timer);
     await flushAutoSave();
     if (autoSave.status === 'connected') toast(`自动存档已连接：<b>${esc(autoSave.name)}</b>。以后每次改动都会自动覆盖更新这个文件。`, 4600);
     else toast('已选择文件，但写入没有成功：' + esc(autoSave.lastError || '请检查文件权限'), 4600);
@@ -3322,7 +3376,7 @@ async function authorizeAutoSave() {
   try {
     const p = await autoSave.handle.requestPermission({ mode: 'readwrite' });
     if (p === 'granted') {
-      autoSave.status = 'connected'; await flushAutoSave();
+      autoSave.status = 'connected'; await pullHistoryFromConnectedFile(autoSave.handle); await flushAutoSave();
       toast(`已恢复写入权限，自动存档继续同步到 <b>${esc(autoSave.name || '')}</b>。`, 3600);
       return autoSave.status === 'connected';
     }
@@ -3366,11 +3420,390 @@ async function onAutoSaveAction(act) {
 
 
 /* =====================================================================
+   06e · 每日历史
+   ---------------------------------------------------------------------
+   · 最终快照只在「结束今天→」成功进入下一天的那一刻封存（state.dailyHistory）。
+     封存的是当时最后状态：完整棋盘（作物/形态/固定株/有效肥料）+ 仓库快照。
+     「结束今天」在有成熟株未结算时会拦截，不会提前封存。
+   · 过去没有快照的日子可尽量复原：施肥流水给出当时仍有效的肥料/株位，
+     逐株判定、变异事件、仍存续的当前植株、以及归档完整快照可作为旁证。
+     复原的格子分「明确/推定/未留档」，绝不冒充原始快照。
+   · 导入历史补录只合并 dailyHistory，不替换当前仓库与田地。
+   ===================================================================== */
+const HISTORY_SCHEMA = 1;
+const HISTORY_SOURCE_META = {
+  captured: { label: '自动封存', tag: '完整', tone: 'green', desc: '你点击「结束今天→」时自动保存的当天最终状态。' },
+  archive: { label: '归档快照复原', tag: '完整·归档', tone: 'blue', desc: '来自归档中真实保存过的完整存档快照，整张棋盘都是当时的原貌。' },
+  reconstructed: { label: '记录尽力复原', tag: '复原·含推定', tone: 'gold', desc: '根据现有流水和判定记录反推，带「推」的格子是推定，不是原始快照。' }
+};
+
+function normalizeHistoryFert(f) {
+  if (f && typeof f === 'object' && ['硕果', '精品', '速生'].includes(f.type)) return { type: f.type, day: Number.isFinite(Number(f.day)) ? Number(f.day) : null, cycle: Number.isFinite(Number(f.cycle)) ? Number(f.cycle) : null };
+  if (typeof f === 'string' && ['硕果', '精品', '速生'].includes(f)) return { type: f, day: null, cycle: null };
+  return null;
+}
+function normalizeHistoryCell(c) {
+  if (!c || typeof c !== 'object') return { crop: null, unknown: true, inferred: false, evidence: 'unknown', fert: null };
+  if (!c.crop || typeof c.crop !== 'string') return { crop: null, unknown: !!c.unknown, inferred: !!c.inferred, evidence: c.evidence || (c.unknown ? 'unknown' : 'captured'), fert: null };
+  return {
+    crop: c.crop, form: c.form || (c.mut ? '变异株' : '种子'), fast: c.fast !== false, cycle: Math.max(1, Math.trunc(Number(c.cycle) || 1)),
+    mut: (c.mut === '丰硕' || c.mut === '奇异' || c.mut === '果王') ? c.mut : null,
+    fert: c.mut ? null : normalizeHistoryFert(c.fert), planted: c.planted == null ? null : Number(c.planted), since: c.since == null ? null : Number(c.since),
+    unknown: false, inferred: !!c.inferred, evidence: c.evidence || 'captured'
+  };
+}
+function normalizeHistorySnapshot(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const day = Math.trunc(Number(raw.day)); const rows = Math.trunc(Number(raw.rows)); const cols = Math.trunc(Number(raw.cols));
+  if (!(day >= 1) || !(rows >= 1) || !(cols >= 1) || rows * cols > 4000 || !Array.isArray(raw.cells) || raw.cells.length !== rows * cols) return null;
+  const source = ['captured', 'archive', 'reconstructed'].includes(raw.source) ? raw.source : 'reconstructed';
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.startDate || '')) ? raw.startDate : state.startDate;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '')) ? raw.date : addDaysISO(startDate, day - 1);
+  const cells = raw.cells.map(normalizeHistoryCell);
+  const hasUnknown = cells.some(c => c.unknown), hasInferred = cells.some(c => c.inferred);
+  return {
+    schema: HISTORY_SCHEMA, id: String(raw.id || ('dh_' + day + '_' + date)), day, startDate, date,
+    capturedAt: raw.capturedAt || null, capturedBy: raw.capturedBy || (source === 'captured' ? 'endDay' : ''), source,
+    completeness: source === 'reconstructed' ? (hasUnknown || hasInferred ? 'partial' : 'complete') : 'complete',
+    rows, cols, cells,
+    inv: raw.inv && typeof raw.inv === 'object' && !Array.isArray(raw.inv) ? JSON.parse(JSON.stringify(raw.inv)) : null,
+    note: String(raw.note || ''), baselineDay: raw.baselineDay == null ? null : Number(raw.baselineDay)
+  };
+}
+function normalizeDailyHistory(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const r of raw) { const s = normalizeHistorySnapshot(r); if (!s) continue; const i = out.findIndex(x => x.day === s.day); if (i >= 0) { if (historyQuality(s) > historyQuality(out[i])) out[i] = s; } else out.push(s); }
+  out.sort((a, b) => a.day - b.day);
+  return out;
+}
+
+function historyCellFromBoard(c) {
+  if (!c || !c.crop) return { crop: null, unknown: false, inferred: false, evidence: 'captured', fert: null };
+  return {
+    crop: c.crop, form: c.form || (c.mut ? '变异株' : '种子'), fast: c.fast !== false, cycle: Math.max(1, Math.trunc(Number(c.cycle) || 1)),
+    mut: c.mut || null, fert: c.mut ? null : (c.fert && c.fert.type ? { type: c.fert.type, day: c.fert.day ?? null, cycle: c.fert.cycle ?? null } : null),
+    planted: c.planted ?? null, since: c.since ?? null, unknown: false, inferred: false, evidence: 'captured'
+  };
+}
+/** 把当前 state 的完整田地拍成历史快照；不修改 state。 */
+function buildFullDailySnapshot(opts = {}) {
+  const day = opts.day ?? state.day, source = opts.source || 'captured';
+  const startDate = opts.startDate || state.startDate, date = opts.date || addDaysISO(startDate, day - 1);
+  return normalizeHistorySnapshot({
+    schema: HISTORY_SCHEMA, id: 'dh_' + day + '_' + date, day, startDate, date, capturedAt: opts.capturedAt || nowISO(), capturedBy: opts.capturedBy || (source === 'captured' ? 'endDay' : 'archive'),
+    source, completeness: 'complete', rows: state.rows, cols: state.cols, cells: state.board.map(historyCellFromBoard),
+    inv: JSON.parse(JSON.stringify(state.inv)), note: opts.note || '', baselineDay: null
+  });
+}
+/** 仅在 endDay() 真正切换到下一天前调用。同一天重复调用只更新封存时间（正常不会发生）。 */
+function captureDailySnapshot() {
+  if (!Array.isArray(state.dailyHistory)) state.dailyHistory = [];
+  const snap = buildFullDailySnapshot({ source: 'captured', capturedBy: 'endDay' });
+  const i = state.dailyHistory.findIndex(x => x.day === snap.day);
+  if (i >= 0) state.dailyHistory[i] = snap; else state.dailyHistory.push(snap);
+  state.dailyHistory.sort((a, b) => a.day - b.day);
+  return snap;
+}
+
+function historyEvidenceText(c) {
+  if (c.unknown) return '当时没有可确认的记录，不代表当时一定是空地。';
+  if (c.inferred) {
+    if (c.evidence === 'baseline-survivor') return '推定：承接上一天/归档中仍存续的植株（当天没有收获它的记录）。';
+    if (c.evidence === 'baseline-harvest') return '推定：按当天收获判定结算后的余株。';
+    if (c.evidence === 'harvest-inference') return '推定：按当天逐株收获判定推算（收获后清空或进入下一茬）。';
+    return '推定：由现有记录反推，无法保证 100% 原貌。';
+  }
+  if (c.evidence === 'fert-ledger') return '明确记录：当天结束时这株的有效施肥仍在流水里生效。';
+  if (c.evidence === 'lineage') return '推定：当前仍存续的同一株，按收获次数回推当时的茬次。';
+  return '明确记录：当天封存的完整快照。';
+}
+
+/**
+ * 复原某一天结束时的田间状态。只用 state 中现有事实：
+ * 1) 施肥流水里截至当天结束仍生效的条目 → 明确（exact）；
+ * 2) 至今仍存续的同一株（planted<=day，扣除之后的普通收获）→ 推定；
+ * 3) 当天逐株判定 → 收获后清空/多茬进入下一茬 → 推定；
+ * 4) opts.baseline（前一天的完整/复原快照）→ 承接未被收获的旧株 → 推定。
+ * 其余保持 unknown，不编造。
+ */
+function reconstructDaySnapshot(day, opts = {}) {
+  day = Math.trunc(Number(day));
+  if (!(day >= 1) || day >= state.day) return null;
+  const baseline = opts.baseline && Array.isArray(opts.baseline.cells) ? opts.baseline : null;
+  const rows = baseline && baseline.rows === state.rows ? baseline.rows : state.rows;
+  const cols = baseline && baseline.cols === state.cols ? baseline.cols : state.cols;
+  const n = rows * cols;
+  const cells = Array.from({ length: n }, () => ({ crop: null, unknown: true, inferred: false, evidence: 'unknown', fert: null }));
+  const inBounds = (r, c) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && c >= 0 && r < rows && c < cols;
+  const put = (idx, data) => { cells[idx] = Object.assign({ crop: null, form: null, fast: null, cycle: null, mut: null, fert: null, planted: null, since: null, unknown: false, inferred: false, evidence: 'reconstructed' }, data, { unknown: false }); };
+  const cropInfo = name => state.crops.find(x => x.name === name) || DEFAULT_CROPS.find(x => x.name === name) || null;
+
+  // 1) 明确记录：截至 day 当天结束仍生效的施肥流水（更正/撤销的不算）
+  const badReasons = ['撤销更正', '记录更正清除'];
+  const activeEntries = (state.fertLog || []).filter(e => e && e.day <= day && !e.voided && !badReasons.includes(e.endReason) && (e.endDay == null || e.endDay > day) && inBounds(e.r, e.c))
+    .slice().sort((a, b) => (a.day - b.day) || String(a.at || '').localeCompare(String(b.at || '')));
+  for (const e of activeEntries) put(e.r * cols + e.c, { crop: e.crop, cycle: e.cycle, fert: { type: e.type, day: e.day, cycle: e.cycle }, evidence: 'fert-ledger', logId: e.id });
+
+  // 2) 当前仍存续的同一株：planted<=day；普通多茬从当前 cycle 倒扣之后的收获次数
+  for (const cur of state.board) {
+    if (!cur.crop || !inBounds(cur.r, cur.c)) continue;
+    if (!(Number(cur.planted) >= 1 && Number(cur.planted) <= day)) continue;
+    const idx = cur.r * cols + cur.c;
+    if (cur.mut) {
+      if (cells[idx].unknown) put(idx, { crop: cur.crop, form: '变异株', fast: true, cycle: cur.cycle, mut: cur.mut, planted: cur.planted, inferred: true, evidence: 'lineage' });
+      continue;
+    }
+    const after = (state.judgements || []).filter(j => j.markDay > day && j.r === cur.r && j.c === cur.c && j.outcome === '普通' && j.crop === cur.crop).length;
+    const cycThen = Number(cur.cycle) - after;
+    if (!(cycThen >= 1)) continue;
+    if (cells[idx].evidence === 'fert-ledger') {
+      if (cells[idx].crop === cur.crop) { cells[idx].form = cur.form; cells[idx].fast = cur.fast !== false; cells[idx].planted = cur.planted; }
+    } else if (cells[idx].unknown) {
+      put(idx, { crop: cur.crop, form: cur.form, fast: cur.fast !== false, cycle: cycThen, mut: null, planted: cur.planted, inferred: true, evidence: 'lineage' });
+    }
+  }
+
+  // 3) 当天逐株成熟判定：未被上面明确/存续证据覆盖时，才作推定
+  const todayJs = (state.judgements || []).filter(j => j.markDay === day && inBounds(j.r, j.c));
+  for (const j of todayJs) {
+    const idx = j.r * cols + j.c; if (!cells[idx].unknown) continue;
+    const info = cropInfo(j.crop);
+    if (j.outcome === '普通' && info && j.cycle < info.cycles) {
+      put(idx, { crop: j.crop, form: j.form || '种子', fast: j.fast !== false, cycle: j.cycle + 1, mut: null, fert: null, inferred: true, evidence: 'harvest-inference' });
+    } else {
+      put(idx, { crop: null, inferred: true, evidence: 'harvest-inference' });
+    }
+  }
+
+  // 4) 可选底稿：承接前一天快照里仍存续的旧株（仅在没有任何直接/当前证据时）；逐日传递会累积推定，UI会明确标「推」。
+  let baselineUsed = null;
+  if (baseline) {
+    baselineUsed = baseline.day;
+    const consumedByKing = new Set();
+    for (const ev of (state.events || [])) if (ev.markDay === day && ev.type === '果王' && Array.isArray(ev.cells)) for (const q of ev.cells) if (inBounds(q.r, q.c)) consumedByKing.add(q.r * cols + q.c);
+    const jsByCell = new Map();
+    for (const j of todayJs) if (!jsByCell.has(j.r * cols + j.c)) jsByCell.set(j.r * cols + j.c, j);
+    const bCells = baseline.cells;
+    if (baseline.cols === cols) {
+      for (let idx = 0; idx < n; idx++) {
+        if (!cells[idx].unknown) continue;
+        const bc = normalizeHistoryCell(bCells[idx]);
+        if (!bc.crop || bc.unknown) continue;
+        const r = Math.floor(idx / cols), c = idx % cols;
+        if (bc.mut) {
+          if (consumedByKing.has(idx)) put(idx, { crop: null, inferred: true, evidence: 'harvest-inference' });
+          else put(idx, { crop: bc.crop, form: '变异株', fast: true, cycle: bc.cycle, mut: bc.mut, fert: null, inferred: true, evidence: 'baseline-survivor' });
+          continue;
+        }
+        const j = jsByCell.get(idx);
+        if (j) {
+          const info = cropInfo(j.crop);
+          if (j.outcome === '普通' && info && j.cycle < info.cycles) put(idx, { crop: j.crop, form: j.form || bc.form || '种子', fast: j.fast !== false, cycle: j.cycle + 1, mut: null, fert: null, inferred: true, evidence: 'baseline-harvest' });
+          else put(idx, { crop: null, inferred: true, evidence: 'harvest-inference' });
+        } else {
+          put(idx, { crop: bc.crop, form: bc.form, fast: bc.fast, cycle: bc.cycle, mut: null, fert: null, planted: bc.planted, since: bc.since, inferred: true, evidence: 'baseline-survivor' });
+        }
+      }
+    }
+  }
+
+  const anyEvidence = cells.some(c => !c.unknown);
+  if (!anyEvidence && !(opts.includeEmpty)) return null;
+  const startDate = state.startDate, date = addDaysISO(startDate, day - 1);
+  const unknownCount = cells.filter(c => c.unknown).length, inferredCount = cells.filter(c => !c.unknown && c.inferred).length;
+  const note = baselineUsed != null
+    ? `以第${baselineUsed}天${baseline.source === 'archive' ? '归档完整快照' : '复原结果'}为底稿，叠加当天有效施肥流水、逐株判定和仍存续的植株反推。带「推」的格子不是原始记录，尤其当天新种/改种但未留施肥记录的格子无法保证。`
+    : '根据现有有效施肥流水、逐株成熟判定、变异事件和仍存续的植株反推。带「推」的格子是推定，斜纹格当时记录不足；这不是原始快照。';
+  return normalizeHistorySnapshot({
+    schema: HISTORY_SCHEMA, id: 'dh_' + day + '_' + date, day, startDate, date, capturedAt: opts.recoveredAt || nowISO(), capturedBy: 'reconstructed', source: 'reconstructed',
+    completeness: 'partial', rows, cols, cells, inv: null, note, baselineDay: baselineUsed
+  });
+}
+
+function historyQuality(s) {
+  if (!s) return -1;
+  if (s.source === 'captured') return 100000 + (Number(s.day) || 0);
+  if (s.source === 'archive') return 90000 + (Number(s.day) || 0);
+  let exact = 0, inferred = 0; for (const c of s.cells) { if (c.unknown) continue; if (c.inferred) inferred++; else exact++; }
+  return 10000 + exact * 10 + inferred;
+}
+/** 合并历史补录：只动 dailyHistory，同一天只保留质量更高的一份。 */
+function mergeDailyHistory(external) {
+  const incoming = normalizeDailyHistory(external);
+  if (!Array.isArray(state.dailyHistory)) state.dailyHistory = [];
+  let added = 0, upgraded = 0, skipped = 0;
+  for (const snap of incoming) {
+    const i = state.dailyHistory.findIndex(x => x.day === snap.day);
+    if (i < 0) { state.dailyHistory.push(snap); added++; }
+    else if (historyQuality(snap) > historyQuality(state.dailyHistory[i])) { state.dailyHistory[i] = snap; upgraded++; }
+    else skipped++;
+  }
+  state.dailyHistory.sort((a, b) => a.day - b.day);
+  return { added, upgraded, skipped, touched: added + upgraded > 0, total: state.dailyHistory.length };
+}
+/** 对尚无快照的过去日期做一次尽力复原；已有（包括归档/导入）的快照不覆盖。 */
+function ensureDailyHistoryBackfill() {
+  if (!Array.isArray(state.dailyHistory)) state.dailyHistory = [];
+  let added = 0;
+  for (let d = 1; d < state.day; d++) {
+    if (state.dailyHistory.some(s => s.day === d)) continue;
+    const snap = reconstructDaySnapshot(d); if (!snap) continue;
+    state.dailyHistory.push(snap); added++;
+  }
+  state.dailyHistory.sort((a, b) => a.day - b.day);
+  return added;
+}
+function importHistoryFile(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(String(r.result));
+      const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.dailyHistory) ? parsed.dailyHistory : null);
+      if (!list) throw new Error('没有找到 dailyHistory（每日历史）');
+      const res = mergeDailyHistory(list);
+      if (res.touched) { saveState(); ui.historyDay = state.dailyHistory[state.dailyHistory.length - 1].day; renderAll(); }
+      toast(`历史补录完成：新增 ${res.added} 天、升级复原 ${res.upgraded} 天、保留现有 ${res.skipped} 天；共 ${res.total} 天。当前仓库与田地没有被替换。`, 4600);
+    } catch (e) { console.warn(e); toast('导入历史失败：' + esc(e.message || '不是有效的历史补录 JSON'), 4000); }
+  };
+  r.readAsText(file, 'utf-8');
+}
+function exportDailyHistory() {
+  const list = normalizeDailyHistory(state.dailyHistory);
+  if (!list.length) { toast('还没有可导出的每日历史。'); return; }
+  const payload = { kind: 'xbgd.dailyHistory', schemaVersion: HISTORY_SCHEMA, exportedAt: nowISO(), dailyHistory: list };
+  downloadText(`星布谷地_每日历史_${todayISO()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+  toast(`已导出 ${list.length} 天的每日历史 JSON（可只导入历史，不影响当前进度）。`, 3400);
+}
+/** 连接/重连自动存档时，只从该文件补回更完整的每日历史；绝不拿旧文件覆盖当前仓库和田地。 */
+async function pullHistoryFromConnectedFile(handle) {
+  try {
+    if (!handle || typeof handle.getFile !== 'function') return { touched: false };
+    const file = await handle.getFile();
+    if (!file || typeof file.text !== 'function' || (file.size || 0) > 8 * 1024 * 1024) return { touched: false };
+    const text = await file.text(); if (!text || text.length < 2) return { touched: false };
+    const parsed = JSON.parse(text);
+    if (!parsed || !Array.isArray(parsed.dailyHistory) || !parsed.dailyHistory.length) return { touched: false };
+    const res = mergeDailyHistory(parsed.dailyHistory);
+    if (res.touched) {
+      saveState(); renderAll();
+      toast(`已从自动存档文件补回/升级每日历史：新增 ${res.added} 天、升级 ${res.upgraded} 天；当前仓库与田地保持不变。`, 4200);
+    }
+    return res;
+  } catch (e) { console.warn('读取自动存档文件中的历史补录失败（不影响正常存档）', e); return { touched: false }; }
+}
+
+/* ---------------- 每日历史页面 ---------------- */
+function historyStats(snap) {
+  const st = { occupied: 0, fixed: 0, fert: {}, crops: {}, unknown: 0, inferred: 0, exact: 0, empty: 0 };
+  for (const c of snap.cells) {
+    if (c.unknown) { st.unknown++; continue; }
+    if (c.inferred) st.inferred++; else st.exact++;
+    if (!c.crop) { st.empty++; continue; }
+    st.occupied++; st.crops[c.crop] = (st.crops[c.crop] || 0) + 1;
+    if (c.mut) st.fixed++;
+    if (c.fert && FERT[c.fert.type]) st.fert[c.fert.type] = (st.fert[c.fert.type] || 0) + 1;
+  }
+  return st;
+}
+function historyTimeText(iso) {
+  if (!iso) return '';
+  const d = new Date(iso); if (isNaN(d.getTime())) return String(iso);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function historyDateText(snap) {
+  const d = new Date(String(snap.date) + 'T00:00:00'); const wk = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+  return `${snap.date} · 周${wk}`;
+}
+function historyCellHTML(cell, idx, cols) {
+  const r = Math.floor(idx / cols) + 1, c = idx % cols + 1, pos = `第${r}行第${c}列`;
+  if (cell.unknown) return `<div class="hcell history-unknown" title="${esc(pos + ' · 当时记录不足，无法确认；不代表当时一定是空地。')}"><span class="hq">?</span><span class="hmeta">未留档</span></div>`;
+  if (!cell.crop) return `<div class="hcell history-empty ${cell.inferred ? 'history-inferred' : ''}" title="${esc(pos + ' · ' + historyEvidenceText(cell))}"><span class="hmeta">${cell.inferred ? '空·推' : '空'}</span></div>`;
+  const ftype = cell.fert && FERT[cell.fert.type] ? cell.fert.type : null;
+  const cls = ['hcell', 'history-filled']; if (cell.mut) cls.push('history-held'); if (cell.inferred) cls.push('history-inferred'); if (ftype) cls.push('history-hasfert');
+  const badges = []; if (cell.inferred) badges.push('<span class="hbadge history-infer-badge" title="推定">推</span>'); if (cell.mut) badges.push(`<span class="hbadge history-mut-badge">${cell.mut === '丰硕' ? '丰' : cell.mut === '奇异' ? '奇' : '王'}</span>`);
+  const fmark = ftype ? `<span class="fertmark history-fertmark f-${FERT[ftype].key}" title="${esc(FERT[ftype].name + (cell.fert.day ? ' · 第' + cell.fert.day + '天施用' : ''))}">${FERT[ftype].short}</span>` : '';
+  const meta = cell.mut ? `${cell.mut}固定株` : (ftype ? FERT[ftype].name : '未施肥');
+  const tip = `${pos} · ${cell.crop}${cell.mut ? '[' + cell.mut + ']' : ''} · 第${cell.cycle}茬 · ${meta}。${historyEvidenceText(cell)}`;
+  return `<div class="${cls.join(' ')}" style="background:${colorOf(cell.crop)}" title="${esc(tip)}">${badges.join('')}${fmark}<div class="hmain">${esc(cell.crop)}</div><div class="hmeta">${cell.mut ? '固定株·保留' : (ftype ? '已施肥' : '未施肥')} · ${cell.cycle}茬</div></div>`;
+}
+function renderHistory() {
+  const snaps = Array.isArray(state.dailyHistory) ? state.dailyHistory.slice().sort((a, b) => a.day - b.day) : [];
+  let selected = snaps.find(s => s.day === ui.historyDay) || snaps[snaps.length - 1] || null;
+  if (selected) ui.historyDay = selected.day;
+  const recordedDays = new Set(snaps.map(s => s.day));
+  const missing = []; for (let d = 1; d < state.day; d++) if (!recordedDays.has(d)) missing.push(d);
+  const daysNav = snaps.map(s => {
+    const meta = HISTORY_SOURCE_META[s.source] || HISTORY_SOURCE_META.reconstructed;
+    return `<button class="history-day ${selected && s.day === selected.day ? 'on' : ''}" data-act="history-select" data-day="${s.day}" title="${esc(meta.desc)}"><b>第${s.day}天</b><span>${esc((s.date || '').slice(5))}</span><i class="pill ${meta.tone === 'green' ? 'ok' : meta.tone === 'blue' ? 'blue' : 'warn'}">${s.source === 'captured' ? '完整' : s.source === 'archive' ? '归档' : '复原'}</i></button>`;
+  }).join('');
+  let body = '';
+  if (!selected) {
+    body = `<div class="card"><div class="empty-state">还没有封存的历史。当前是第 ${state.day} 天；当你点击顶栏「结束今天→」成功进入下一天时，系统才会把当天最后的布局和施肥状态保存成一天的历史。<br><span class="tiny muted">今日尚未结束，进行中的改动会继续自动保存，但不会反复写历史。</span></div></div>`;
+  } else {
+    const meta = HISTORY_SOURCE_META[selected.source] || HISTORY_SOURCE_META.reconstructed;
+    const st = historyStats(selected);
+    const isRecon = selected.source === 'reconstructed';
+    const js = (state.judgements || []).filter(j => j.markDay === selected.day);
+    const jc = {}; js.forEach(j => jc[j.outcome] = (jc[j.outcome] || 0) + 1);
+    const evs = (state.events || []).filter(e => e.markDay === selected.day && e.schema === 2 || (selected.day <= 3 && e.day === selected.day));
+    const evc = {}; evs.forEach(e => evc[e.type] = (evc[e.type] || 0) + 1);
+    const applied = (state.fertLog || []).filter(e => e.day === selected.day && !e.voided && !['撤销更正', '记录更正清除'].includes(e.endReason));
+    const ac = {}; applied.forEach(e => ac[e.type] = (ac[e.type] || 0) + 1);
+    const cropChips = Object.entries(st.crops).sort((a, b) => b[1] - a[1]).map(([n, k]) => `<span class="hchip"><span class="hdot" style="background:${colorOf(n)}"></span>${esc(n)} <b>${k}</b></span>`).join('');
+    const fertChips = Object.entries(st.fert).map(([n, k]) => `<span class="hchip"><span class="fertmark f-${FERT[n].key}" style="position:static">${FERT[n].short}</span>${esc(FERT[n].name)} <b>${k}</b></span>`).join('') || '<span class="tiny muted">当天结束快照里没有生效中的肥料</span>';
+    const outcomeChips = Object.entries(jc).map(([k, n]) => `<span class="pill ${k === '普通' ? '' : 'warn'}">${esc(k)} ${n}</span>`).join('');
+    const evChips = Object.entries(evc).map(([k, n]) => `<span class="pill ${k === '果王' ? 'king' : k === '丰硕' ? 'ok' : 'blue'}">${esc(k)} ${n}</span>`).join('');
+    const appliedChips = Object.entries(ac).map(([k, n]) => `<span class="pill">${esc(k)} ${n} 条</span>`).join('');
+    const invText = selected.inv ? (() => { let t = { seed: 0, fast: 0, slow: 0, seedling: 0, ab: 0, st: 0, king: 0 }; for (const v of Object.values(selected.inv)) for (const k of Object.keys(t)) t[k] += Number(v[k]) || 0; return `<div class="hsummary-line"><b>封存时仓库：</b>种子 ${t.seed} · 快苗 ${t.fast} · 慢苗 ${t.slow} · 丰硕 ${t.ab} · 奇异 ${t.st} · 果王 ${t.king}</div>`; })() : '<div class="hsummary-line muted">当天没有留下仓库库存快照。</div>';
+    const board = selected.cells.map((c, i) => historyCellHTML(c, i, selected.cols)).join('');
+    const notes = [];
+    if (selected.note) notes.push(`<div class="note ${isRecon ? 'warn' : 'info'}" style="margin-bottom:10px"><b>${isRecon ? '复原说明：' : '来源说明：'}</b>${esc(selected.note)}</div>`);
+    if (isRecon) notes.push(`<div class="note" style="margin-bottom:10px;border-left-color:#c39031;background:#fff9ec"><b>这不是当天原始快照。</b>带「推」的格子来自推算，斜纹「?」表示当时没有足够记录（不代表一定是空地）。已复原出有依据的 <b>${st.occupied + st.empty}</b> 格，其中明确记录 <b>${st.exact}</b> 格、推定 <b>${st.inferred}</b> 格；另有 <b>${st.unknown}</b> 格无法确认。</div>`);
+    body = `<div class="card">
+      <div class="card-h"><h3><span class="ico" style="background:#4a6580">史</span>第 ${selected.day} 天 · ${esc(historyDateText(selected))}</h3><span class="tag ${meta.tone}">${meta.label} · ${meta.tag}</span><span class="spacer"></span><span class="tiny muted">${selected.source === 'captured' ? `封存于 ${esc(historyTimeText(selected.capturedAt))}` : isRecon ? `复原于 ${esc(historyTimeText(selected.capturedAt))}` : `原快照保存于 ${esc(historyTimeText(selected.capturedAt))}`}</span></div>
+      <div class="hsummary">
+        <div class="hsum-box"><span>在田作物</span><b>${st.occupied}<small> / ${selected.rows * selected.cols} 格</small></b></div>
+        <div class="hsum-box"><span>固定株保留</span><b>${st.fixed}<small> 株</small></b></div>
+        <div class="hsum-box"><span>有效施肥</span><b>${Object.values(st.fert).reduce((a, b) => a + b, 0)}<small> 株</small></b></div>
+        <div class="hsum-box"><span>${isRecon ? '明确记录 / 推定' : '空地'}</span><b>${isRecon ? `${st.exact}<small> / ${st.inferred}</small>` : st.empty}</b></div>
+        ${isRecon && st.unknown ? `<div class="hsum-box warn"><span>未留档</span><b>${st.unknown}<small> 格</small></b></div>` : ''}
+      </div>
+      <div class="hchips"><span class="hlabel">作物</span>${cropChips || '<span class="tiny muted">无可确认的在田记录</span>'}<span class="hlabel">有效肥料</span>${fertChips}</div>
+      <div class="hboard-wrap"><div class="hboard" style="--hcols:${selected.cols}">${board}</div></div>
+      <div class="hlegend"><span><b class="hmini-sample filled"></b>作物代表色</span><span><b class="fertmark f-shuo" style="position:static">硕</b> 硕果累累肥</span><span><b class="fertmark f-jing" style="position:static">精</b> 精品提质肥</span><span><b class="fertmark f-su" style="position:static">速</b> 速生促根肥</span><span><b class="hmini-badge mut">丰</b> 固定株·保留</span>${isRecon ? '<span><b class="hmini-badge inf">推</b> 推定（虚线/略淡）</span><span><b class="hmini-sample unknown">?</b> 未留档（不代表空地）</span>' : ''}</div>
+      ${notes.join('')}
+    </div>
+    <div class="card">
+      <div class="card-h"><h3><span class="ico" style="background:#7a6543">记</span>这一天的记录摘要</h3><span class="tag">第${selected.day}天</span></div>
+      <div class="hsummary-line"><b>逐株成熟判定：</b>${js.length ? `共 ${js.length} 株 · ${outcomeChips}` : '<span class="muted">没有逐株判定记录</span>'}</div>
+      <div class="hsummary-line"><b>变异事件：</b>${evs.length ? evChips : '<span class="muted">当天没有新增变异事件记录</span>'}</div>
+      <div class="hsummary-line"><b>当天新登记的施肥流水：</b>${applied.length ? `${applied.length} 条 · ${appliedChips}` : '<span class="muted">没有</span>'}</div>
+      ${invText}
+      <div class="tiny muted" style="margin-top:8px">完整逐条施肥流水可在「施肥记录」页查看；历史页面只读，不会改动当天数据。</div>
+    </div>`;
+  }
+  const missingText = missing.length ? `未形成棋盘快照：${missing.map(d => '第' + d + '天').join('、')}` : '';
+  $('#view-history').innerHTML = `
+    <div class="stack">
+      <div class="card">
+        <div class="card-h"><h3><span class="ico" style="background:#4a6580">史</span>每日历史 <span class="tag">已封存 ${snaps.length} 天</span></h3><span class="spacer"></span><button class="btn sm" data-act="history-export">导出每日历史 JSON</button><button class="btn sm" data-act="history-import-open">导入历史补录…</button></div>
+        <div class="note info"><b>保存口径：</b>只在你点击顶栏「结束今天→」并成功切到下一天时，把<b>那一刻的整天最终状态</b>封存成一天历史：完整田地布局、固定株、生效肥料、仓库及当天摘要。日内改来改去不会生成多条；封存后历史只读。当前进行中的是<b>第 ${state.day} 天</b>${snaps.some(s => s.day === state.day) ? '' : '，尚未封存'}。${missingText ? `<br><span class="tiny">${missingText}（旧版当时没有留下可复原的逐格记录）。</span>` : ''}</div>
+        ${snaps.length ? `<div class="history-days">${daysNav}</div>` : ''}
+      </div>
+      ${body}
+    </div>`;
+}
+
+
+/* =====================================================================
    07 · 交互事件、存档导入导出、启动
    ===================================================================== */
 function closeMask(sel) { const m = $(sel); if (m) m.classList.remove('on'); }
 function setTab(tab) {
-  if (!['today', 'warehouse', 'mark', 'fert', 'stats', 'rules'].includes(tab)) return;
+  if (!['today', 'warehouse', 'mark', 'fert', 'stats', 'history', 'rules'].includes(tab)) return;
   ui.tab = tab;
   renderAll();
   try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { /* ignore */ }
@@ -3383,6 +3816,7 @@ function renderAll() {
   else if (ui.tab === 'mark') renderMark();
   else if (ui.tab === 'fert') renderFertilizer();
   else if (ui.tab === 'stats') renderStats();
+  else if (ui.tab === 'history') renderHistory();
   else if (ui.tab === 'rules') renderRules();
 }
 
@@ -3395,14 +3829,17 @@ function endDay() {
     return false;
   }
   expireMatureFertilizers(state.day, '成熟失效');   // 保留固定株等到期肥效跨天即失效
+  let savedHistory = null;
+  try { savedHistory = captureDailySnapshot(); } catch (e) { console.warn('封存每日历史失败', e); }
   state.day += 1;
   state.noBuy = [];          // 商店每日刷新：昨天买不到的今天重新问
   state.todayBuys = [];      // 新的一天采购记录清零（库存已入账）
   invalidatePreview();
   saveState();
   const newly = getRipeHarvestable();
-  if (newly.length) { ui.tab = 'mark'; renderAll(); toast(`进入第 <b>${state.day}</b> 天：有 ${newly.length} 株成熟了，已切到成熟标注页。`, 3600); }
-  else { renderAll(); toast(`进入第 <b>${state.day}</b> 天，今天暂时没有成熟的可收株。`, 2600); }
+  const savedNote = savedHistory ? ` 第${savedHistory.day}天终局已存入「每日历史」。` : '';
+  if (newly.length) { ui.tab = 'mark'; renderAll(); toast(`进入第 <b>${state.day}</b> 天：有 ${newly.length} 株成熟了，已切到成熟标注页。${savedNote}`, 4000); }
+  else { renderAll(); toast(`进入第 <b>${state.day}</b> 天，今天暂时没有成熟的可收株。${savedNote}`, 3400); }
   return true;
 }
 
@@ -3567,6 +4004,9 @@ document.addEventListener('click', ev => {
     case 'copy-anomalies': copyAnomalyReport(); break;
     case 'autosave-manage': case 'autosave-connect': case 'autosave-auth': case 'autosave-sync': case 'autosave-disconnect':
       onAutoSaveAction(act); break;
+    case 'history-select': ui.historyDay = Number(el.dataset.day); renderHistory(); break;
+    case 'history-export': exportDailyHistory(); break;
+    case 'history-import-open': { const hi = $('#historyImport'); if (hi) { hi.value = ''; hi.click(); } break; }
     default: break;
   }
 });
@@ -3579,6 +4019,7 @@ document.addEventListener('change', ev => {
   const t = ev.target;
   if (!t || !t.dataset) return;
   if (t.id === 'fileImport') { const f = t.files && t.files[0]; importArchiveFile(f); return; }
+  if (t.id === 'historyImport') { const f = t.files && t.files[0]; importHistoryFile(f); return; }
   if (t.dataset.invCrop && t.dataset.invKey) { onInvInput(t); return; }
   if (t.dataset.cropName && t.dataset.cropField) { onCropField(t); return; }
 });
@@ -3594,7 +4035,9 @@ function init() {
   try { calendarFixed = applyCalendarCorrection(); } catch (e) { console.warn('游戏日历校正失败', e); }
   let blankShapeFixed = false;
   try { blankShapeFixed = applyBlankShapeCorrection(); } catch (e) { console.warn('空白新档形状升级失败', e); }
-  if (patched || calendarFixed || blankShapeFixed) saveState();
+  let historyRecovered = 0;
+  try { historyRecovered = ensureDailyHistoryBackfill(); } catch (e) { console.warn('复原每日历史失败', e); }
+  if (patched || calendarFixed || blankShapeFixed || historyRecovered) saveState();
   bindPreviewMap();
   renderAll();
   try { initAutoSave(); } catch (e) { console.warn('初始化自动存档失败', e); }
@@ -3607,6 +4050,8 @@ function init() {
     setTimeout(() => toast(`游戏日期已校正：第 ${state.day} 天 = <b>${addDaysISO(state.startDate, state.day - 1)}</b>（每天 06:00 换日，第1天=${state.startDate}）。只改日期显示基准，不改第几天与历史记录。`, 4800), 350);
   } else if (blankShapeFixed) {
     setTimeout(() => toast('空白新档的默认田地已升级为最新的 <b>9×10=90格</b>（库存与历史未动）。', 3600), 350);
+  } else if (historyRecovered) {
+    setTimeout(() => toast(`已根据现有记录尽力复原 <b>${historyRecovered}</b> 天历史，可在「每日历史」查看；带「推」的格子是推算，不是原始快照。`, 4600), 350);
   }
   window.__XBGD__ = {
     get state() { return state; }, get preview() { return previewPlan; }, get ui() { return ui; },
@@ -3627,6 +4072,9 @@ function init() {
     , autoSave, initAutoSave, connectAutoSave, authorizeAutoSave, syncAutoSaveNow, disconnectAutoSave, flushAutoSave, queueAutoSave, autoSavePanelHTML, serializeGlobalArchive
     , applyCalendarCorrection, CALENDAR_FIX_ID
     , applyBlankShapeCorrection, BLANK_SHAPE_FIX_ID
+    , reconstructDaySnapshot, buildFullDailySnapshot, captureDailySnapshot, ensureDailyHistoryBackfill, mergeDailyHistory, historyQuality, normalizeHistorySnapshot
+    , historyStats, historyDateText, historyCellHTML, importHistoryFile, exportDailyHistory, renderHistory
+    , pullHistoryFromConnectedFile
   };
 }
 init();
