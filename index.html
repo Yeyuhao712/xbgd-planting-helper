@@ -3874,6 +3874,14 @@ const V2_INITIAL_ESTIMATE = {
   method: 'D4–D11成熟标注，普通邻居数按前一日确认布局回推；二项最大似然+L2弱正则+非负约束；a/c在0边界处取0.1%先验保底。不是官方数值，且施肥并非随机对照。',
   notes: '所有肥效/邻域系数允许负值（硕果为负时即降低概率）；初值来自前次拟合并允许向下更新，需持续数据校准。'
 };
+// 施肥影响范围的竞争假说：只记录当前采用哪一个；未启用的假说不进入任何概率/拟合/规划计算。
+const V2_FERTILIZER_SCOPE = {
+  current: 'self-only',
+  hypotheses: {
+    'self-only': { label: '仅本株施肥影响', desc: '丰硕/奇异公式里的精品、硕果系数只读取被判定那株自己的肥料；邻株的肥料不进入它的概率，邻域仅数普通同种/异种株数。果王例外：按用户定义读取组成2×2的两颗普通株的肥料数量。' },
+    'neighbor-fert-influences': { label: '邻株施肥也影响（保留，尚未启用）', desc: '备选猜想：周边普通株使用的精品/硕果也会影响被判定株的丰硕/奇异概率；当前不参与计算，后续有对照数据再建模试验。' }
+  }, active: ['self-only'], reserved: ['neighbor-fert-influences']
+};
 function v2ClampProb(p) { p = Number(p); if (!Number.isFinite(p)) return 0; return Math.max(0, Math.min(1, p)); }
 function normalizeV2Params(raw) {
   const r = raw && typeof raw === 'object' ? raw : {}; const out = {};
@@ -3881,7 +3889,7 @@ function normalizeV2Params(raw) {
   return out;
 }
 function defaultV2Model() {
-  return { version: 3, params: normalizeV2Params(V2_INITIAL_PARAMS), paramsSource: 'prior', priors: { ...V2_INITIAL_PARAMS }, initialEstimate: { ...V2_INITIAL_ESTIMATE }, fit: null, autoRefit: true };
+  return { version: 3, params: normalizeV2Params(V2_INITIAL_PARAMS), paramsSource: 'prior', priors: { ...V2_INITIAL_PARAMS }, initialEstimate: { ...V2_INITIAL_ESTIMATE }, fit: null, autoRefit: true, fertilizerScope: V2_FERTILIZER_SCOPE.current, reservedHypotheses: V2_FERTILIZER_SCOPE.reserved.slice() };
 }
 function normalizeV2Model(raw) {
   if (!raw || typeof raw !== 'object') return defaultV2Model();
@@ -3890,7 +3898,7 @@ function normalizeV2Model(raw) {
     const o = raw.params || {}, p = { a: o.a, a1: o.a1, a2: 0, b: o.b, b1: o.b1, b2: o.b3, b3: o.b2, c: o.c, c1: o.c1, c2: o.c3, c3: o.c2 };
     r = { ...raw, version: 2, params: p, priors: { ...V2_INITIAL_PARAMS }, paramsSource: raw.paramsSource === 'manual' ? 'prior' : raw.paramsSource, fit: null };
   }
-  return { version: 3, params: normalizeV2Params(r.params || V2_INITIAL_PARAMS), paramsSource: ['prior', 'fit', 'manual'].includes(r.paramsSource) ? r.paramsSource : (r.fit ? 'fit' : 'prior'), priors: normalizeV2Params(r.priors || V2_INITIAL_PARAMS), initialEstimate: r.initialEstimate || { ...V2_INITIAL_ESTIMATE }, fit: r.fit || null, autoRefit: r.autoRefit !== false };
+  return { version: 3, params: normalizeV2Params(r.params || V2_INITIAL_PARAMS), paramsSource: ['prior', 'fit', 'manual'].includes(r.paramsSource) ? r.paramsSource : (r.fit ? 'fit' : 'prior'), priors: normalizeV2Params(r.priors || V2_INITIAL_PARAMS), initialEstimate: r.initialEstimate || { ...V2_INITIAL_ESTIMATE }, fit: r.fit || null, autoRefit: r.autoRefit !== false, fertilizerScope: V2_FERTILIZER_SCOPE.current, reservedHypotheses: V2_FERTILIZER_SCOPE.reserved.slice() };
 }
 function v2KingTrialProb(params, premiumOrdinaryCount, abundantOrdinaryCount = 0) { const p = params || (state.rules.v2.params); return v2ClampProb(p.a + p.a1 * Math.max(0, Math.min(2, Number(premiumOrdinaryCount) || 0)) + p.a2 * Math.max(0, Math.min(2, Number(abundantOrdinaryCount) || 0))); }
 function v2StrangeProb(params, fertilizer, heteroOrdinaryNeighbors) { const p = params || state.rules.v2.params; return v2ClampProb(p.b + (fertilizer === '精品' ? p.b1 : 0) + (fertilizer === '硕果' ? p.b2 : 0) + Math.max(0, Number(heteroOrdinaryNeighbors) || 0) * p.b3); }
@@ -4085,6 +4093,7 @@ function enableV2Rules(st, opts = {}) {
   st.revisions.push({ v, day: st.day, at: nowISO(), label: '规则升级：三阶段概率模型（果王→奇异→丰硕，严格串行；参数为历史估计可编辑）', before: old, after: JSON.parse(JSON.stringify(st.rules)) });
   return true;
 }
+function v2FertScopeNote() { return `<div class="note"><b>肥料作用范围 · 当前假说A「仅本株施肥影响」：</b>奇异、丰硕的概率只读取被判定那株自己的肥料；邻株用了精品还是硕果不进入它的概率，邻域只统计普通同种/异种株数。备选假说B「邻株施肥也会影响丰硕/奇异」已保留、暂不参与计算。果王例外：按定义读取组成2×2的两颗普通株的肥料数量（a1/a2）。</div>`; }
 function v2PctInput(key, value) { const base = V2_BASE_KEYS.includes(key), min = base ? 0 : -100; return `<div class="field"><label for="v2p_${key}">${esc(V2_PARAM_META[key].stage)} · ${esc(V2_PARAM_META[key].label)}</label><input id="v2p_${key}" data-v2p="${key}" type="number" step="0.001" min="${min}" max="100" value="${(value * 100).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}"><div class="form-hint">${base ? '基础概率0～100%' : '百分点；可正可负（负=降低），-100～100'}</div></div>`; }
 function renderRulesV2() {
   const R = state.rules, V = R.v2, F = V.fit || {}, P = V.params, S = F.samples || {};
@@ -4094,7 +4103,7 @@ function renderRulesV2() {
   const an = [...(state.anomalies || [])].reverse().map(a => `<div class="anomaly"><div class="ah"><span class="pill warn">${esc(a.ruleLabel || a.ruleKey)}</span><span>第${a.day ?? '?'}天</span><span class="tag">${a.legacy ? '旧版证据' : '规则v' + a.ruleVersion}</span></div><div class="am">${esc(a.message || '')}</div></div>`).join('');
   $('#view-rules').innerHTML = `<div class="grid2"><div class="stack">
     <div class="card"><div class="card-h"><h3><span class="ico" style="background:#6b5a92">规</span>三阶段变异模型 <span class="tag purple">staged-v2 · 规则v${R.v}</span></h3><span class="spacer"></span><span class="tag">${changed}</span></div>
-      <div class="note info"><b>判定均只在普通植株成熟时进行。</b>严格串行三轮，每轮使用上一轮结算后的田：<b>果王 → 奇异 → 丰硕</b>。固定丰/奇株不参与新变异；八邻域计数只算仍为普通、未变异的作物。</div>
+      <div class="note info"><b>判定均只在普通植株成熟时进行。</b>严格串行三轮，每轮使用上一轮结算后的田：<b>果王 → 奇异 → 丰硕</b>。固定丰/奇株不参与新变异；八邻域计数只算仍为普通、未变异的作物。</div>${v2FertScopeNote()}
       <div class="rulebox"><div class="rh"><b>第一轮 · 果王判定</b><span class="ver">p = a + a1×精品普通株数 + a2×硕果普通株数</span></div><div class="desc">合格2×2：四格连续、同种，1株丰硕固定＋1株奇异固定＋2株普通株，两颗普通必须上下或左右正交相邻。每个窗口两颗普通各获得一次机会；先从上到下、再从下到上扫描；成功立即成王并吞掉四格，后续涉及已清格子的机会失效。该窗口两颗普通里每有一颗带精品，该次概率加 a1；每有一颗带硕果，加 a2（a2可正可负：负=降低果王概率）。</div></div>
       <div class="rulebox"><div class="rh"><b>第二轮 · 奇异判定</b><span class="ver">p₍奇₎ = b + 精品·b1 + 硕果·b2 + 异种普通邻株数·b3</span></div><div class="desc">对果王结算后仍存活的普通株逐株判定；同轮内先统一按轮初状态计算概率，再统一生效。成功的成为奇异，不再参加第三轮。硕果项 b2 可正可负：负=降低奇异概率。</div></div>
       <div class="rulebox"><div class="rh"><b>第三轮 · 丰硕判定</b><span class="ver">p₍丰₎ = c + 精品·c1 + 硕果·c2 + 同种普通邻株数·c3</span></div><div class="desc">只对第二轮没有成为奇异的存活普通株判定；邻域使用第二轮结算后的状态，新成为奇异的植株不再算普通邻居。硕果项 c2 可正可负：负=降低丰硕概率；同种普通邻株每个加 c3（c3也可为负）。所有肥效/邻域系数允许负值；最终概率始终夹在0%～100%。</div></div>
@@ -4135,7 +4144,7 @@ function renderStatsV2() {
   const kingRows = Object.entries(kw).sort((a, b) => a[0].localeCompare(b[0])).map(([key, n]) => { const [kp, ka] = key.split('|').map(Number), pk = v2KingTrialProb(P, kp, ka); return `<tr><td>精品 ${kp} 颗 / 硕果 ${ka} 颗</td><td class="num">${n}</td><td class="num">${(pk * 100).toFixed(3)}%</td><td class="num">${((1 - Math.pow(1 - pk, 2)) * 100).toFixed(3)}%</td></tr>`; }).join('');
   const p = V.paramsSource === 'manual' ? '手动设定' : V.paramsSource === 'fit' ? '历史数据自动拟合' : '初始先验';
   $('#view-stats').innerHTML = `<div class="stack"><div class="card"><div class="card-h"><h3><span class="ico" style="background:#425f85">率</span>三阶段模型 · 观测与预测</h3><span class="tag purple">staged-v2 · 规则v${R.v}</span><span class="spacer"></span><span class="tag">参数来源：${p}</span></div>
-    <div class="note warn"><b>以下是模型按历史标注的估计与拟合值，不是游戏官方概率。</b>施肥并非随机对照，且果王成功样本极少；预测只用于比较布局的相对机会和逐日复盘，不保证单次结果。</div>
+    ${v2FertScopeNote()}<div class="note warn"><b>以下是模型按历史标注的估计与拟合值，不是游戏官方概率。</b>施肥并非随机对照，且果王成功样本极少；预测只用于比较布局的相对机会和逐日复盘，不保证单次结果。</div>
     <div class="kpi-row"><div class="kpi"><div class="lb">可拟合成熟判定</div><div class="val">${S.matureJudged ?? rows.length}<small> 株</small></div></div><div class="kpi"><div class="lb">观测奇异成功</div><div class="val">${S.strangeSuccess ?? rows.filter(r => r.outcome === '奇异').length}<small> 株</small></div></div><div class="kpi"><div class="lb">观测丰硕成功</div><div class="val">${S.abundantSuccess ?? rows.filter(r => r.outcome === '丰硕').length}<small> 株</small></div></div><div class="kpi"><div class="lb">果王窗口 / 成功</div><div class="val">${S.kingWindows ?? 0}<small> / ${S.kingSuccess ?? 0}</small></div></div></div>
     <div class="section-title">按肥料暴露的实测成功率 vs 模型预测</div><div class="table-wrap"><table class="v2-obs-table"><colgroup><col style="width:13%"><col style="width:15%"><col style="width:16%"><col style="width:23%"><col style="width:16%"><col style="width:17%"></colgroup><thead><tr><th>当时肥料</th><th>成熟判定株数</th><th>实测奇异（率）</th><th>模型预测奇异株数（均值率）</th><th>实测丰硕（率）</th><th>模型预测丰硕株数（均值率）</th></tr></thead><tbody>${fertRows || '<tr><td colspan="6">还没有足够的成熟判定记录。</td></tr>'}</tbody></table></div>
     <div class="tiny muted" style="margin-top:6px">预测列是把每株当时的肥料、八邻域普通同种/异种数代入当前公式后求和；历史状态用前一日确认布局回推。若预测与实测差很多，说明参数/假设仍需数据校准。</div></div>
