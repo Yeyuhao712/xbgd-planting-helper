@@ -612,7 +612,7 @@ const ui = {
 function normalizeRules(raw) {
   const r = raw || {};
   const ab = r.abundant || {}, st = r.strange || {}, king = r.king || {}, judge = r.judge || {};
-  return {
+  const out = {
     v: clampInt(r.v, 1, 9999, 1),
     abundant: { needSame: ab.needSame !== false, minSame: clampInt(ab.minSame, 0, 8, 1) },
     strange: { minSpecies: clampInt(st.minSpecies, 1, 9, 3) },
@@ -627,6 +627,9 @@ function normalizeRules(raw) {
     judge: { atMaturityOnly: judge.atMaturityOnly !== false },
     bothRandom: r.bothRandom !== false
   };
+  out.logic = r.logic === 'staged-v2' ? 'staged-v2' : 'legacy-v1';
+  out.v2 = normalizeV2Model(r.v2);
+  return out;
 }
 function ruleSnapshot() { return JSON.parse(JSON.stringify(state.rules)); }
 
@@ -1164,6 +1167,7 @@ function rotationCmp(a, b) {
 }
 
 function computePlan() {
+  if (isV2Rules(state.rules)) return computePlanV2();
   const day = state.day, rows = state.rows, cols = state.cols, board = state.board;
   const excluded = new Set(state.noBuy || []);
   const actions = new Map();       // idx -> {idx,crop,kind:'king-anchor'|'king-plain'|'stripe',mut?,origin}
@@ -2163,6 +2167,8 @@ function checkSingle(cell, type) {
         : `${loc} 的${cell.crop}还没成熟（预计第 ${due} 天成熟，今天第 ${state.day} 天，还差 ${due - state.day} 天）。现行规则是「成熟那一刻才判定变异」，这时不该发生${type}。`,
       { markDay: state.day, dueDay: due, cycle: cell.cycle }, { atMaturityOnly: true }));
   }
+  // staged-v2：奇异/丰硕是概率判定（基础概率可大于0），没有旧的硬性邻居阈值，不做“必不可能”的拦截。
+  if (isV2Rules(R)) return out;
   const cond = condAt(cell);
   if (type === MUT_AB) {
     if (!canAbundant(cond, R)) {
@@ -2182,6 +2188,7 @@ function checkSingle(cell, type) {
   return out;
 }
 function checkKingGroup(idxs) {
+  if (isV2Rules(state.rules)) return checkKingGroupV2(idxs);
   const R = state.rules, out = [];
   const ids = (idxs || []).map(Number);
   if (ids.length !== 4) {
@@ -2217,6 +2224,11 @@ function checkKingGroup(idxs) {
 }
 function validateMarkPayload(payload) {
   let out = [];
+  if (isV2Rules(state.rules)) {
+    // 同一颗普通株最终只能成为一种变异：不能同时标为奇异和丰硕，也不能同时出现在两个王组/王组与单株之间。
+    const seen = new Map(); const add = (idx, label) => { const key = Number(idx); if (!Number.isInteger(key)) return; if (seen.has(key)) out.push(conflictObj('exclusive', state.board[key], label, `第${Math.floor(key / state.cols) + 1}行第${key % state.cols + 1}列被重复标为「${seen.get(key)}」和「${label}」。按三阶段串行规则，一颗普通株只能成为其中一种结果，不能重复。`, { first: seen.get(key), second: label }, { exclusive: true })); else seen.set(key, label); };
+    (payload.st || []).forEach(i => add(i, MUT_ST)); (payload.ab || []).forEach(i => add(i, MUT_AB)); (payload.king || []).forEach((g, gi) => (g || []).forEach(i => { if (state.board[Number(i)] && !state.board[Number(i)].mut) add(i, `果王组${gi + 1}普通位`); }));
+  }
   (payload.ab || []).forEach(i => { out = out.concat(checkSingle(state.board[i], MUT_AB)); });
   (payload.st || []).forEach(i => { out = out.concat(checkSingle(state.board[i], MUT_ST)); });
   (payload.king || []).forEach(g => { out = out.concat(checkKingGroup(g)); });
@@ -2277,10 +2289,10 @@ function _commitHarvest(payload, conflicts) {
     snap.set(idx, { same: cond.same, species: cond.speciesCount, otherSpecies: [...cond.otherSpecies], ab: canAbundant(cond, R), st: canStrange(cond, R), fert: cell.fert ? cell.fert.type : null });
   });
   // 3) 此刻真正成熟的完整果王窗口（判定机会）
-  const trials = kingReadyWindows(board, day);
+  const trials = isV2Rules(R) ? v2KingWindows(board, state.rows, cols).filter(w => w.cells.every(c => isRipe(c, day))) : kingReadyWindows(board, day);
   // 果王机会的肥料暴露：只记录这个窗口里可收的普通位当时的肥料（null=无）。
   // 已成熟固定株本来就无法施肥、也不参与新的变异判定，所以不把它们的空值混进“部分施肥”。
-  const trialWindows = trials.map(w => ({
+  const trialWindows = isV2Rules(R) ? trials.map(w => ({ r: w.r, c: w.c, crop: w.crop, ferts: w.ordinary.map(o => o.cell && o.cell.fert ? o.cell.fert.type : null) })) : trials.map(w => ({
     r: w.r, c: w.c, crop: w.crop,
     ferts: w.cells.filter(([rr, cc]) => isHarvestable(board[rr * cols + cc])).map(([rr, cc]) => { const cc2 = board[rr * cols + cc]; return cc2 && cc2.fert ? cc2.fert.type : null; })
   }));
@@ -2366,6 +2378,7 @@ function _commitHarvest(payload, conflicts) {
   ui.selAB.clear(); ui.selST.clear(); ui.kingGroups = [];
   ui.pendingPayload = null; ui.pendingConflicts = null;
   invalidatePreview();
+  if (isV2Rules(R)) { try { v2RefitModel(state); } catch (e) { console.warn('每日参数重估失败', e); } }
   saveState(); renderAll();
   const parts = [];
   if (before.normal) parts.push(`普通收获 ${before.normal} 株`);
@@ -2596,6 +2609,7 @@ function rateCard(kind, title, tag, m, sub) {
   </div>`;
 }
 function renderStats() {
+  if (isV2Rules(state.rules)) return renderStatsV2();
   const s = computeStats();
   const smallWarn = (s.ab.opp < 30 || s.st.opp < 30 || s.king.opp < 30);
   const evAll = state.events || [];
@@ -2720,6 +2734,7 @@ function buildAnomalyReport() {
   return lines.join('\n');
 }
 function saveRulesFromForm() {
+  if (isV2Rules(state.rules)) return saveV2RulesFromForm();
   const old = ruleSnapshot();
   const needSame = $('#ruleNeedSame') ? $('#ruleNeedSame').checked : old.abundant.needSame;
   const minSame = clampInt($('#ruleMinSame').value, 0, 8, old.abundant.minSame);
@@ -2741,6 +2756,7 @@ function saveRulesFromForm() {
 }
 
 function renderRules() {
+  if (isV2Rules(state.rules)) return renderRulesV2();
   const R = state.rules, an = state.anomalies || [];
   const groupCount = {};
   an.forEach(a => { groupCount[a.ruleKey] = (groupCount[a.ruleKey] || 0) + 1; });
@@ -3816,6 +3832,368 @@ function renderHistory() {
 
 
 /* =====================================================================
+   06f · 三阶段变异模型（staged-v2）· 纯计算核心
+   ---------------------------------------------------------------------
+   严格串行：果王 → 奇异 → 丰硕；每轮使用上一轮结算后的田。
+   · 果王单次掷骰概率 = a + a1 × 该合格2×2内带精品的普通株数（0..2）。
+     每个合格2×2的两颗普通株各获得一次判定机会；按扫描顺序先成功者
+     成王并清空四格，之后涉及已清格子的窗口/机会失效。
+   · 奇异（仍存活的普通株）= clamp(b + 精品*b1 + 异种普通邻株数*b2 - 硕果*b3)
+   · 丰硕（第二轮未成奇异的普通株）= clamp(c + 精品*c1 + 同种普通邻株数*c2 - 硕果*c3)
+   概率均为 [0,1]；参数是统计先验，不是官方真值。
+   ===================================================================== */
+const V2_PARAM_KEYS = ['a', 'a1', 'b', 'b1', 'b2', 'b3', 'c', 'c1', 'c2', 'c3'];
+const V2_PARAM_META = {
+  a: { name: 'a', stage: '果王', label: '基础概率 a' },
+  a1: { name: 'a1', stage: '果王', label: '每颗精品普通株 +a1' },
+  b: { name: 'b', stage: '奇异', label: '基础概率 b' },
+  b1: { name: 'b1', stage: '奇异', label: '精品 +b1' },
+  b2: { name: 'b2', stage: '奇异', label: '每个异种普通邻株 +b2' },
+  b3: { name: 'b3', stage: '奇异', label: '硕果 −b3' },
+  c: { name: 'c', stage: '丰硕', label: '基础概率 c' },
+  c1: { name: 'c1', stage: '丰硕', label: '精品 +c1' },
+  c2: { name: 'c2', stage: '丰硕', label: '每个同种普通邻株 +c2' },
+  c3: { name: 'c3', stage: '丰硕', label: '硕果 −c3' }
+};
+// 2026-12-22 用 D4–D11 历史标注初次估计的探索性先验（概率小数）。边界0处给极小先验保底，避免规划器把概率当绝对不可能。
+const V2_INITIAL_PARAMS = { a: 0.0010, a1: 0.00270, b: 0.02510, b1: 0.03520, b2: 0.00131, b3: 0.0, c: 0.0010, c1: 0.13590, c2: 0.00272, c3: 0.0 };
+const V2_INITIAL_ESTIMATE = {
+  estimatedAt: '2026-12-22T04:30:00.000Z', dataThroughDay: 11, records: 415, singleVariants: 39, kingEvents: 1,
+  method: 'D4–D11成熟标注，普通邻居数按前一日确认布局回推；二项最大似然+L2弱正则+非负约束；a/c在0边界处取0.1%先验保底。不是官方数值，且施肥并非随机对照。',
+  notes: 'b3/c3在约束下估计为0=现有数据未见硕果降低信号，不代表没有降低。果王仅1次成功，a/a1极不確定。'
+};
+function v2ClampProb(p) { p = Number(p); if (!Number.isFinite(p)) return 0; return Math.max(0, Math.min(1, p)); }
+function normalizeV2Params(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}; const out = {};
+  for (const k of V2_PARAM_KEYS) { const v = Number(r[k]); out[k] = Number.isFinite(v) ? v2ClampProb(v) : V2_INITIAL_PARAMS[k]; }
+  return out;
+}
+function defaultV2Model() {
+  return { version: 1, params: normalizeV2Params(V2_INITIAL_PARAMS), paramsSource: 'prior', priors: { ...V2_INITIAL_PARAMS }, initialEstimate: { ...V2_INITIAL_ESTIMATE }, fit: null, autoRefit: true };
+}
+function normalizeV2Model(raw) {
+  if (!raw || typeof raw !== 'object') return defaultV2Model();
+  return { version: Math.max(1, Math.trunc(Number(raw.version) || 1)), params: normalizeV2Params(raw.params || V2_INITIAL_PARAMS), paramsSource: ['prior', 'fit', 'manual'].includes(raw.paramsSource) ? raw.paramsSource : (raw.fit ? 'fit' : 'prior'), priors: normalizeV2Params(raw.priors || V2_INITIAL_PARAMS), initialEstimate: raw.initialEstimate || { ...V2_INITIAL_ESTIMATE }, fit: raw.fit || null, autoRefit: raw.autoRefit !== false };
+}
+function v2KingTrialProb(params, premiumOrdinaryCount) { const p = params || (state.rules.v2.params); return v2ClampProb(p.a + p.a1 * Math.max(0, Math.min(2, Number(premiumOrdinaryCount) || 0))); }
+function v2StrangeProb(params, fertilizer, heteroOrdinaryNeighbors) { const p = params || state.rules.v2.params; let v = p.b + (fertilizer === '精品' ? p.b1 : 0) + Math.max(0, Number(heteroOrdinaryNeighbors) || 0) * p.b2 - (fertilizer === '硕果' ? p.b3 : 0); return v2ClampProb(v); }
+function v2AbundantProb(params, fertilizer, sameOrdinaryNeighbors) { const p = params || state.rules.v2.params; let v = p.c + (fertilizer === '精品' ? p.c1 : 0) + Math.max(0, Number(sameOrdinaryNeighbors) || 0) * p.c2 - (fertilizer === '硕果' ? p.c3 : 0); return v2ClampProb(v); }
+function isV2Rules(rules) { return !!(rules && rules.logic === 'staged-v2'); }
+/** 普通未变异作物才能参加新变异判定；固定株、空地、非成熟均不算。 */
+function v2IsOrdinaryCandidate(cell) { return !!(cell && cell.crop && !cell.mut); }
+/** 8邻域普通株计数：同种/异种均只数未变异的普通作物，不含固定丰/奇株。 */
+function v2NeighborCounts(cell, board, cols) {
+  const out = { sameOrdinary: 0, heteroOrdinary: 0, otherSpecies: [] }; if (!cell || !board) return out;
+  const seen = new Set();
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue; const r = cell.r + dr, c = cell.c + dc; if (r < 0 || c < 0 || r * cols + c >= board.length) continue;
+    const n = board[r * cols + c]; if (!v2IsOrdinaryCandidate(n)) continue;
+    if (n.crop === cell.crop) out.sameOrdinary++; else { out.heteroOrdinary++; if (!seen.has(n.crop)) { seen.add(n.crop); out.otherSpecies.push(n.crop); } }
+  }
+  return out;
+}
+/** 检查一组四格是否构成果王最低阵型：同种、1丰固定+1奇固定+2普通，且两颗普通正交相邻（不能对角）。 */
+function v2KingGroupShape(cells) {
+  if (!cells || cells.length !== 4 || cells.some(c => !c || !c.crop)) return { ok: false, reason: '四格必须都有作物' };
+  const crop = cells[0].crop; if (cells.some(c => c.crop !== crop)) return { ok: false, reason: '四格必须同种' };
+  const rs = cells.map(c => c.r), cs = cells.map(c => c.c);
+  if (new Set(rs).size !== 2 || new Set(cs).size !== 2 || Math.max(...rs) - Math.min(...rs) !== 1 || Math.max(...cs) - Math.min(...cs) !== 1) return { ok: false, reason: '四格必须组成连续的2×2' };
+  const heldAB = cells.filter(c => c.mut === MUT_AB).length, heldST = cells.filter(c => c.mut === MUT_ST).length, plain = cells.filter(c => !c.mut).length;
+  if (heldAB !== 1 || heldST !== 1 || plain !== 2) return { ok: false, reason: '必须是1株同种丰硕固定株+1株奇异固定株+2株普通株' };
+  const ordinary = cells.filter(c => !c.mut); if (Math.abs(ordinary[0].r - ordinary[1].r) + Math.abs(ordinary[0].c - ordinary[1].c) !== 1) return { ok: false, reason: '用户规则要求两颗普通株正交相邻（同行左右或同列上下），对角两颗不算此最低阵型' };
+  return { ok: true, crop };
+}
+
+/* ---------------- 从实际标注估计参数（探索性，不是官方真值） ----------------
+ * 奇异/丰硕：对观测到的每株成熟结果做二项似然；线性概率 p=clip(Xβ)。
+ *   奇异训练集=所有非果王参与的成熟判定，成功y=1为奇异，丰硕/普通均y=0（第二轮未成功的继续第三轮）。
+ *   丰硕训练集=排除已奇异/果王参与，成功y=1为丰硕，普通y=0。
+ * 果王：kingTrials每个窗口有2颗普通株各一次机会，窗口失败概率=(1-p)^2；p=a+a1×该窗口精品普通数。
+ *   历史窗口只记录总成功次数，没有逐窗口成败位置，故把成功归于含精品普通株的窗口（实际成功窗口两颗均精品）。
+ * 约束非负+L2弱正则。数据非随机肥料对照，参数会有混杂；每次重估保留日期/样本量。 */
+function v2TrainingRows(st) {
+  const hist = {}; (st.dailyHistory || []).forEach(h => { hist[h.day] = h; }); const out = [];
+  for (const j of (st.judgements || [])) {
+    const prior = hist[j.markDay - 1]; if (!prior || j.outcome === '果王参与') continue;
+    const counts = v2NeighborCounts(j, prior.cells, prior.cols || st.cols);
+    out.push({ day: j.markDay, outcome: j.outcome, fertile: j.fertilizer || 'none', sameOrdinary: counts.sameOrdinary, heteroOrdinary: counts.heteroOrdinary, crop: j.crop });
+  }
+  return out;
+}
+function v2BernoulliNLL(rows, kind, beta, lambda) {
+  let nll = 0; const yAb = kind === 'abundant';
+  for (const r of rows) {
+    let p;
+    if (kind === 'strange') p = beta[0] + beta[1] * (r.fertile === '精品' ? 1 : 0) + beta[2] * r.heteroOrdinary - beta[3] * (r.fertile === '硕果' ? 1 : 0);
+    else p = beta[0] + beta[1] * (r.fertile === '精品' ? 1 : 0) + beta[2] * r.sameOrdinary - beta[3] * (r.fertile === '硕果' ? 1 : 0);
+    p = Math.min(1 - 1e-9, Math.max(1e-9, p)); const y = yAb ? (r.outcome === '丰硕' ? 1 : 0) : (r.outcome === '奇异' ? 1 : 0);
+    nll -= y * Math.log(p) + (1 - y) * Math.log(1 - p);
+  }
+  for (const b of beta) nll += lambda * b * b; return nll;
+}
+function v2FitLinearBeta(rows, kind, lambda, init) {
+  let beta = init.slice(); let f = v2BernoulliNLL(rows, kind, beta, lambda); const maxB = [0.5, 0.5, 0.05, 0.5]; const yAb = kind === 'abundant';
+  for (let iter = 0; iter < 6000; iter++) {
+    const g = new Array(4).fill(0);
+    for (const r of rows) {
+      let p = kind === 'strange' ? beta[0] + beta[1] * (r.fertile === '精品' ? 1 : 0) + beta[2] * r.heteroOrdinary - beta[3] * (r.fertile === '硕果' ? 1 : 0) : beta[0] + beta[1] * (r.fertile === '精品' ? 1 : 0) + beta[2] * r.sameOrdinary - beta[3] * (r.fertile === '硕果' ? 1 : 0);
+      const pc = Math.min(1 - 1e-9, Math.max(1e-9, p)); if (p <= 0 || p >= 1) continue; const y = yAb ? (r.outcome === '丰硕' ? 1 : 0) : (r.outcome === '奇异' ? 1 : 0), d = y - pc;
+      g[0] += d; g[1] += d * (r.fertile === '精品' ? 1 : 0); g[2] += d * (kind === 'strange' ? r.heteroOrdinary : r.sameOrdinary); g[3] += d * (r.fertile === '硕果' ? -1 : 0);
+    }
+    for (let j = 0; j < 4; j++) g[j] -= 2 * lambda * beta[j];
+    let step = 0.5, improved = false;
+    for (let bt = 0; bt < 30; bt++) {
+      const cand = beta.map((b, j) => Math.min(maxB[j], Math.max(0, b + step * g[j]))); const fc = v2BernoulliNLL(rows, kind, cand, lambda);
+      if (fc < f - 1e-12) { beta = cand; f = fc; improved = true; break; } step *= 0.5;
+    }
+    if (!improved) break;
+  }
+  return beta;
+}
+function v2FitKingParams(st, lambda) {
+  const counts = [0, 0, 0]; let events = 0;
+  for (const t of (st.kingTrials || [])) { const ev = Number(t.events) || 0; events += ev; for (const w of (t.windows || [])) { const k = (w.ferts || []).filter(x => x === '精品').length; counts[Math.max(0, Math.min(2, k))]++; } }
+  let bestA = 0, bestA1 = 0, best = Infinity;
+  // events没有逐窗口归属；按当前数据，成功都落在全精品窗口。若有多个成功，按比例分到k=2；如未来出现非精品窗口成功，需要同时记录成功窗口的k才能更准确。
+  for (let ia = 0; ia <= 400; ia++) { const a = ia * 0.0001; for (let ib = 0; ib <= 250; ib++) { const a1 = ib * 0.0001; let nll = 0;
+    for (let k = 0; k <= 2; k++) { const num = counts[k]; if (!num) continue; const p = Math.min(0.999, Math.max(1e-9, a + a1 * k)); const q = (1 - p) * (1 - p); let succ = 0, failWin = num; if (k === 2 && events > 0) { succ = Math.min(num, events); failWin = num - succ; } nll -= failWin * 2 * Math.log(1 - p); if (succ > 0) nll -= succ * Math.log(1 - q); }
+    nll += lambda * (a * a + a1 * a1); if (nll < best) { best = nll; bestA = a; bestA1 = a1; } } }
+  return { a: bestA, a1: bestA1, windows: counts, events };
+}
+/** 重估并写回 state.rules.v2.fit；只有isV2Rules且autoRefit时才调用。返回诊断摘要。 */
+function v2RefitModel(st, opts = {}) {
+  if (!isV2Rules(st && st.rules)) return null;
+  const rows = v2TrainingRows(st), stRows = rows, abRows = rows.filter(r => r.outcome !== '奇异');
+  const lambda = opts.lambda == null ? 0.5 : opts.lambda, cur = normalizeV2Params((st.rules.v2 && st.rules.v2.params) || V2_INITIAL_PARAMS);
+  const bs = v2FitLinearBeta(stRows, 'strange', lambda, [cur.b, cur.b1, cur.b2, cur.b3]);
+  const ba = v2FitLinearBeta(abRows, 'abundant', lambda, [cur.c, cur.c1, cur.c2, cur.c3]);
+  const bk = v2FitKingParams(st, lambda);
+  // 边界0的平滑保底：纯MLE把没有观测到的基础率压到0；对规划太绝对，保留极小先验。记录两者。
+  const fitted = { a: Math.max(0.0010, bk.a), a1: bk.a1, b: bs[0], b1: bs[1], b2: bs[2], b3: bs[3], c: Math.max(0.0010, ba[0]), c1: ba[1], c2: ba[2], c3: ba[3] };
+  const prev = st.rules.v2.fit; const at = opts.at || nowISO();
+  const fit = { at, day: st.day, lambda, rawMle: { a: bk.a, a1: bk.a1, b: bs[0], b1: bs[1], b2: bs[2], b3: bs[3], c: ba[0], c1: ba[1], c2: ba[2], c3: ba[3] }, params: normalizeV2Params(fitted), samples: { matureJudged: stRows.length, strangeSuccess: stRows.filter(r => r.outcome === '奇异').length, abundantSuccess: abRows.filter(r => r.outcome === '丰硕').length, kingWindows: bk.windows.reduce((a, b) => a + b, 0), kingSuccess: bk.events }, note: 'MLE+L2弱正则、非负约束；a/c对0边界做0.1%平滑保底。非随机肥料对照，仅供预测与规划参考，不是官方概率。' };
+  const changed = !prev || V2_PARAM_KEYS.some(k => Math.abs(prev.params[k] - fit.params[k]) > 1e-9);
+  st.rules.v2.fit = fit;
+  const manual = st.rules.v2.paramsSource === 'manual' && !opts.force;
+  if (!manual) { st.rules.v2.params = fit.params; st.rules.v2.paramsSource = 'fit'; }
+  return { fit, changed, paramsUpdated: !manual };
+}
+
+/** staged-v2 的果王组标注校验：保留硬性几何/成熟时点，不再用旧的固定阈值评价概率事件。 */
+function checkKingGroupV2(idxs) {
+  const R = state.rules, out = [], ids = (idxs || []).map(Number);
+  if (ids.length !== 4) { const c = ids.length ? state.board[ids[0]] : null; out.push(conflictObj('king', c, MUT_KING, `果王一组需要正好4格；现在选了${ids.length}格。`, { count: ids.length }, { cells: 4 })); return out; }
+  const cells = ids.map(i => state.board[i]).filter(Boolean); if (cells.length !== 4) { out.push(conflictObj('king', null, MUT_KING, '所选格子里有不存在的位置。')); return out; }
+  const first = cells[0], loc = `第${first.r + 1}行第${first.c + 1}列附近`;
+  const shape = v2KingGroupShape(cells);
+  if (!shape.ok) {
+    const key = cells.some(c => !c.crop) ? 'empty' : 'king';
+    out.push(conflictObj(key, first, MUT_KING, `${loc}：${shape.reason}。新规则的最低阵型是连续同种2×2，1株丰硕固定株+1株奇异固定株+2株普通株，普通株必须上下或左右正交相邻。`, { ordinaryAdjacent: false }, { pattern: '1丰+1奇+2普·两普正交相邻' }));
+  }
+  if (R.judge.atMaturityOnly) {
+    const notRipe = cells.filter(c => c.crop && !isRipe(c));
+    if (notRipe.length) out.push(conflictObj('timing', first, MUT_KING, `果王组里有${notRipe.length}格还没成熟（${notRipe.map(c => `第${c.r + 1}行第${c.c + 1}列 还差${Math.max(0, (nextHarvestDay(c) ?? state.day) - state.day)}天`).join('、')}）。规则只在成熟时判定。`, { notRipe: notRipe.map(c => ({ r: c.r, c: c.c, due: nextHarvestDay(c) })) }, { atMaturityOnly: true }));
+  }
+  return out;
+}
+
+/** 找出当前田中所有合格果王2×2：同种、1丰固定+1奇固定+两颗正交相邻普通株。 */
+function v2KingWindows(board, rows, cols) {
+  const out = [];
+  for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+    const cells = [board[r * cols + c], board[r * cols + c + 1], board[(r + 1) * cols + c], board[(r + 1) * cols + c + 1]];
+    const shape = v2KingGroupShape(cells); if (!shape.ok) continue;
+    const ordinary = cells.filter(x => !x.mut).map(x => ({ idx: x.r * cols + x.c, cell: x })).sort((a, b) => a.idx - b.idx);
+    out.push({ r, c, crop: shape.crop, cells, ordinary });
+  }
+  return out;
+}
+/**
+ * 按用户确认的规则做一轮成熟的随机模拟（不修改原 state，返回副本与结果）。
+ * 扫描顺序：从上到下时，每个仍合格的2×2先让扫描顺序靠前的普通株掷一次；之后从下到上，让靠后的普通株掷一次。
+ * 每个合格2×2的两颗普通各一次机会；任何一次成功立即清空四格，后续涉及已清空格的机会失效。
+ * 奇异、丰硕每轮内部同时评价（同一轮互不影响概率），轮间严格按结算后田状态。
+ */
+function v2SimulateStages(srcBoard, rows, cols, params, roll) {
+  const P = normalizeV2Params(params), rnd = roll || Math.random;
+  const b = srcBoard.map(c => ({ ...c })); const results = { kings: [], strange: [], abundant: [], ordinary: [], kingTrials: 0, kingTrialsByK: [0, 0, 0] };
+  const stillOrdinary = (cell, crop) => cell && cell.crop === crop && !cell.mut;
+  const premiumCount = ws => ws.ordinary.filter(o => stillOrdinary(o.cell, ws.crop) && o.cell.fert && o.cell.fert.type === '精品').length;
+  // Round 1a: top→bottom, earlier ordinary in each window rolls first.
+  for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+    const w = v2KingWindows(b, rows, cols).find(x => x.r === r && x.c === c); if (!w || w.ordinary.length !== 2) continue;
+    const actor = w.ordinary[0]; if (!stillOrdinary(actor.cell, w.crop)) continue;
+    const k = premiumCount(w); const p = v2KingTrialProb(P, k); results.kingTrials++; results.kingTrialsByK[k]++;
+    if (rnd() < p) { results.kings.push({ r, c, crop: w.crop, actorIdx: actor.idx, cells: w.cells.map(x => ({ r: x.r, c: x.c })), k, p }); w.cells.forEach(x => { x.crop = null; x.mut = null; x.fert = null; x.form = null; x.since = null; x.planted = 0; x.cycle = 1; }); }
+  }
+  // Round 1b: bottom→top, later ordinary in each still-intact window rolls (if not already consumed by a prior king).
+  for (let r = rows - 2; r >= 0; r--) for (let c = cols - 2; c >= 0; c--) {
+    const w = v2KingWindows(b, rows, cols).find(x => x.r === r && x.c === c); if (!w || w.ordinary.length !== 2) continue;
+    const actor = w.ordinary[1]; if (!stillOrdinary(actor.cell, w.crop)) continue;
+    const k = premiumCount(w); const p = v2KingTrialProb(P, k); results.kingTrials++; results.kingTrialsByK[k]++;
+    if (rnd() < p) { results.kings.push({ r, c, crop: w.crop, actorIdx: actor.idx, cells: w.cells.map(x => ({ r: x.r, c: x.c })), k, p }); w.cells.forEach(x => { x.crop = null; x.mut = null; x.fert = null; x.form = null; x.since = null; x.planted = 0; x.cycle = 1; }); }
+  }
+  // Round 2: strange among survivors; all probabilities evaluated before applying this round's successes.
+  const stStageStart = b.map(c => ({ ...c })); const stChoices = [];
+  for (let i = 0; i < b.length; i++) { const c = stStageStart[i]; if (!v2IsOrdinaryCandidate(c)) continue; const n = v2NeighborCounts(c, stStageStart, cols); const p = v2StrangeProb(P, c.fert && c.fert.type, n.heteroOrdinary); if (rnd() < p) stChoices.push({ idx: i, p, heteroOrdinary: n.heteroOrdinary }); }
+  const chosenSt = new Set(stChoices.map(x => x.idx)); for (const x of stChoices) b[x.idx].mut = MUT_ST; results.strange = stChoices;
+  // Round 3: abundance among survivors not newly strange; neighbors from state after round2.
+  const abStart = b.map(c => ({ ...c })); const abChoices = [];
+  for (let i = 0; i < b.length; i++) { const c = abStart[i]; if (!v2IsOrdinaryCandidate(c) || chosenSt.has(i)) continue; const n = v2NeighborCounts(c, abStart, cols); const p = v2AbundantProb(P, c.fert && c.fert.type, n.sameOrdinary); if (rnd() < p) abChoices.push({ idx: i, p, sameOrdinary: n.sameOrdinary }); }
+  for (const x of abChoices) b[x.idx].mut = MUT_AB; results.abundant = abChoices;
+  const changed = new Set([...results.strange.map(x => x.idx), ...results.abundant.map(x => x.idx)]); results.ordinary = b.map((c, i) => c.crop && !changed.has(i) ? i : -1).filter(i => i >= 0 && b[i].crop && !results.kings.some(k => k.cells.some(q => q.r === b[i].r && q.c === b[i].c)));
+  return { board: b, results };
+}
+
+/* ---------------- staged-v2 规则迁移 / 编辑界面（由init在正式切换时调用） ---------------- */
+const V2_RULE_MIGRATION_ID = '2026-12-22-staged-v2-hypothesis';
+function enableV2Rules(st, opts = {}) {
+  if (!st || !st.rules || isV2Rules(st.rules)) return false;
+  const old = JSON.parse(JSON.stringify(st.rules)); const v = Math.max(1, Number(old.v) || 1) + 1;
+  st.rules = normalizeRules({ ...old, v, logic: 'staged-v2', v2: defaultV2Model() });
+  if (Array.isArray(st.appliedDataUpdates)) st.appliedDataUpdates.push(V2_RULE_MIGRATION_ID);
+  const rr = v2RefitModel(st, { force: true }); if (rr && rr.fit) st.rules.v2.params = rr.fit.params;
+  if (!Array.isArray(st.revisions)) st.revisions = [];
+  st.revisions.push({ v, day: st.day, at: nowISO(), label: '规则升级：三阶段概率模型（果王→奇异→丰硕，严格串行；参数为历史估计可编辑）', before: old, after: JSON.parse(JSON.stringify(st.rules)) });
+  return true;
+}
+function v2PctInput(key, value) { return `<div class="field"><label for="v2p_${key}">${esc(V2_PARAM_META[key].stage)} · ${esc(V2_PARAM_META[key].label)}</label><input id="v2p_${key}" data-v2p="${key}" type="number" step="0.001" min="0" max="100" value="${(value * 100).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}"><div class="form-hint">单位：百分点（%）；0～100</div></div>`; }
+function renderRulesV2() {
+  const R = state.rules, V = R.v2, F = V.fit || {}, P = V.params, S = F.samples || {};
+  const changed = V.paramsSource === 'manual' ? '手动值' : (V.paramsSource === 'fit' ? '自动拟合值' : '初始先验');
+  const paramsHTML = V2_PARAM_KEYS.map(k => v2PctInput(k, P[k])).join('');
+  const mle = F.rawMle ? `<div class="tiny muted" style="line-height:1.8">未平滑原始MLE：${V2_PARAM_KEYS.map(k => `${k}=${(F.rawMle[k] * 100).toFixed(3)}%`).join(' · ')}</div>` : '';
+  const an = [...(state.anomalies || [])].reverse().map(a => `<div class="anomaly"><div class="ah"><span class="pill warn">${esc(a.ruleLabel || a.ruleKey)}</span><span>第${a.day ?? '?'}天</span><span class="tag">${a.legacy ? '旧版证据' : '规则v' + a.ruleVersion}</span></div><div class="am">${esc(a.message || '')}</div></div>`).join('');
+  $('#view-rules').innerHTML = `<div class="grid2"><div class="stack">
+    <div class="card"><div class="card-h"><h3><span class="ico" style="background:#6b5a92">规</span>三阶段变异模型 <span class="tag purple">staged-v2 · 规则v${R.v}</span></h3><span class="spacer"></span><span class="tag">${changed}</span></div>
+      <div class="note info"><b>判定均只在普通植株成熟时进行。</b>严格串行三轮，每轮使用上一轮结算后的田：<b>果王 → 奇异 → 丰硕</b>。固定丰/奇株不参与新变异；八邻域计数只算仍为普通、未变异的作物。</div>
+      <div class="rulebox"><div class="rh"><b>第一轮 · 果王判定</b><span class="ver">p = a + a1 × 精品普通株数</span></div><div class="desc">合格2×2：四格连续、同种，1株丰硕固定＋1株奇异固定＋2株普通株，两颗普通必须上下或左右正交相邻。每个窗口两颗普通各获得一次机会；先从上到下、再从下到上扫描；成功立即成王并吞掉四格，后续涉及已清格子的机会失效。该窗口两颗普通里每有一颗带精品，该次概率加 a1。</div></div>
+      <div class="rulebox"><div class="rh"><b>第二轮 · 奇异判定</b><span class="ver">p₍奇₎ = b + 精品·b1 + 异种普通邻株数·b2 − 硕果·b3</span></div><div class="desc">对果王结算后仍存活的普通株逐株判定；同轮内先统一按轮初状态计算概率，再统一生效。成功的成为奇异，不再参加第三轮。</div></div>
+      <div class="rulebox"><div class="rh"><b>第三轮 · 丰硕判定</b><span class="ver">p₍丰₎ = c + 精品·c1 + 同种普通邻株数·c2 − 硕果·c3</span></div><div class="desc">只对第二轮没有成为奇异的存活普通株判定；邻域使用第二轮结算后的状态，新成为奇异的植株不再算普通邻居。以上概率均夹在0%～100%。</div></div>
+    </div>
+    <div class="card"><div class="card-h"><h3><span class="ico" style="background:#4a6580">数</span>当前概率参数（可手动编辑）</h3><span class="spacer"></span><span class="tag">${changed}</span></div>
+      <div class="rule-edit-row" style="display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:10px">${paramsHTML}</div>
+      <div class="action-row"><button class="btn primary" data-act="rule-save">保存手动参数并升版本</button><button class="btn" data-act="v2-refit">恢复自动拟合（现在重估）</button><span class="tiny muted">手动保存后每日自动重估仍会更新诊断，但不会覆盖你的手动参数；点「恢复自动拟合」才重新采用拟合值。</span></div>
+    </div></div>
+    <div class="stack"><div class="card"><div class="card-h"><h3><span class="ico" style="background:#7a6543">估</span>参数自动估计</h3><span class="tag">${F.at ? '更新于 ' + esc(fmtClock(F.at)) + ' · 第' + F.day + '天' : '尚未运行'}</span></div>
+      <div class="note warn"><b>这些是根据你的实际标注拟合的探索估计，不是游戏官方真值。</b>肥料并非随机分配，与作物、布局、时间互相混杂；样本少时参数会大幅波动。自动重估只帮助预测和规划，不应当成定论。</div>
+      ${F.at ? `<div class="kpi-row"><div class="kpi"><div class="lb">参与拟合的成熟判定</div><div class="val">${S.matureJudged}<small> 株</small></div></div><div class="kpi"><div class="lb">奇异成功 / 丰硕成功</div><div class="val">${S.strangeSuccess}<small> / ${S.abundantSuccess}</small></div></div><div class="kpi"><div class="lb">果王窗口 / 成功</div><div class="val">${S.kingWindows}<small> / ${S.kingSuccess}</small></div></div></div>${mle}<div class="tiny muted">${esc(F.note || '')}</div>` : '<div class="empty-state">还没有拟合结果。</div>'}
+    </div><div class="card"><div class="card-h"><h3><span class="ico" style="background:#b07d23">异</span>历史规则异常证据 <span class="tag">${(state.anomalies || []).length} 条</span></h3></div><div class="note">旧版阈值规则下确认的证据原样保留，不会自动改新模型。新模型下低概率事件也可能是真实发生的。</div>${an || '<div class="empty-state">无</div>'}</div></div></div>`;
+}
+function saveV2RulesFromForm() {
+  const old = ruleSnapshot(), raw = {}; let bad = null;
+  document.querySelectorAll('[data-v2p]').forEach(inp => { const k = inp.dataset.v2p, v = Number(inp.value); if (!V2_PARAM_META[k] || !Number.isFinite(v) || v < 0 || v > 100) { bad = k; return; } raw[k] = v / 100; });
+  if (bad) { toast('参数 ' + esc(bad) + ' 必须在0～100之间。'); return; }
+  const next = normalizeV2Params(raw), changes = V2_PARAM_KEYS.filter(k => Math.abs(old.v2.params[k] - next[k]) > 1e-9); if (!changes.length) { toast('概率参数没有改动。'); return; }
+  const v = old.v + 1; const nr = normalizeRules({ ...old, v, logic: 'staged-v2', v2: { ...old.v2, version: old.v2.version + 1, params: next, paramsSource: 'manual' } });
+  state.rules = nr; state.revisions.push({ v, day: state.day, at: nowISO(), label: '手动修改三阶段概率：' + changes.map(k => `${k} ${(old.v2.params[k] * 100).toFixed(3)}%→${(next[k] * 100).toFixed(3)}%`).join('；'), before: old, after: ruleSnapshot() }); invalidatePreview(); saveState(); renderAll(); toast(`参数已保存，规则升到v${v}。`, 3000);
+}
+function restoreV2AutoFit() { if (!isV2Rules(state.rules)) return; state.rules.v2.paramsSource = 'fit'; const r = v2RefitModel(state, { force: true }); invalidatePreview(); saveState(); renderAll(); toast(r ? '已重新自动拟合，当前采用拟合参数。' : '重估失败。', 3000); }
+
+
+/* staged-v2 · 概率统计（观测 vs 模型预测；不把探索估计包装成真值） */
+function renderStatsV2() {
+  const R = state.rules, V = R.v2, P = V.params, F = V.fit || {}, S = F.samples || {};
+  const rows = v2TrainingRows(state); const groups = {};
+  for (const r of rows) {
+    const k = r.fertile === '精品' ? '精品' : r.fertile === '硕果' ? '硕果' : r.fertile === '速生' ? '速生' : '未施肥';
+    const g = groups[k] = groups[k] || { n: 0, strange: 0, abundant: 0, predStrange: 0, predAbundant: 0 };
+    g.n++; if (r.outcome === '奇异') g.strange++; else if (r.outcome === '丰硕') g.abundant++;
+    g.predStrange += v2StrangeProb(P, r.fertile === 'none' ? null : r.fertile, r.heteroOrdinary);
+    g.predAbundant += v2AbundantProb(P, r.fertile === 'none' ? null : r.fertile, r.sameOrdinary);
+  }
+  const fertRows = Object.entries(groups).sort((a, b) => b[1].n - a[1].n).map(([k, g]) => `<tr><td>${esc(k)}</td><td class="num">${g.n}</td><td class="num">${g.strange}（${(100 * g.strange / g.n).toFixed(1)}%）</td><td class="num">${g.predStrange.toFixed(1)}（${(100 * g.predStrange / g.n).toFixed(1)}%）</td><td class="num">${g.abundant}（${(100 * g.abundant / g.n).toFixed(1)}%）</td><td class="num">${g.predAbundant.toFixed(1)}（${(100 * g.predAbundant / g.n).toFixed(1)}%）</td></tr>`).join('');
+  const kw = []; for (const t of state.kingTrials || []) for (const w of t.windows || []) { const k = (w.ferts || []).filter(x => x === '精品').length; kw[k] = (kw[k] || 0) + 1; }
+  const kingRows = [0, 1, 2].map(k => `<tr><td>${k} 颗精品普通株</td><td>${kw[k] || 0}</td><td>${(v2KingTrialProb(P, k) * 100).toFixed(3)}%</td><td>${((1 - Math.pow(1 - v2KingTrialProb(P, k), 2)) * 100).toFixed(3)}%</td></tr>`).join('');
+  const p = V.paramsSource === 'manual' ? '手动设定' : V.paramsSource === 'fit' ? '历史数据自动拟合' : '初始先验';
+  $('#view-stats').innerHTML = `<div class="stack"><div class="card"><div class="card-h"><h3><span class="ico" style="background:#425f85">率</span>三阶段模型 · 观测与预测</h3><span class="tag purple">staged-v2 · 规则v${R.v}</span><span class="spacer"></span><span class="tag">参数来源：${p}</span></div>
+    <div class="note warn"><b>以下是模型按历史标注的估计与拟合值，不是游戏官方概率。</b>施肥并非随机对照，且果王成功样本极少；预测只用于比较布局的相对机会和逐日复盘，不保证单次结果。</div>
+    <div class="kpi-row"><div class="kpi"><div class="lb">可拟合成熟判定</div><div class="val">${S.matureJudged ?? rows.length}<small> 株</small></div></div><div class="kpi"><div class="lb">观测奇异成功</div><div class="val">${S.strangeSuccess ?? rows.filter(r => r.outcome === '奇异').length}<small> 株</small></div></div><div class="kpi"><div class="lb">观测丰硕成功</div><div class="val">${S.abundantSuccess ?? rows.filter(r => r.outcome === '丰硕').length}<small> 株</small></div></div><div class="kpi"><div class="lb">果王窗口 / 成功</div><div class="val">${S.kingWindows ?? 0}<small> / ${S.kingSuccess ?? 0}</small></div></div></div>
+    <div class="section-title">按肥料暴露的实测成功率 vs 模型预测</div><div class="table-wrap"><table><thead><tr><th>当时肥料</th><th>成熟判定株数</th><th>实测奇异（率）</th><th>模型预测奇异株数（均值率）</th><th>实测丰硕（率）</th><th>模型预测丰硕株数（均值率）</th></tr></thead><tbody>${fertRows || '<tr><td colspan="6">还没有足够的成熟判定记录。</td></tr>'}</tbody></table></div>
+    <div class="tiny muted" style="margin-top:6px">预测列是把每株当时的肥料、八邻域普通同种/异种数代入当前公式后求和；历史状态用前一日确认布局回推。若预测与实测差很多，说明参数/假设仍需数据校准。</div></div>
+    <div class="grid2"><div class="card"><div class="card-h"><h3><span class="ico" style="background:#6b5a92">王</span>果王机会与当前参数</h3><span class="tag">${S.kingSuccess ?? 0} 次成功 / ${S.kingWindows ?? 0} 窗口</span></div><div class="table-wrap"><table><thead><tr><th>合格窗口内带精品的普通株</th><th>历史窗口数</th><th>单颗一次判定概率</th><th>窗口至少一颗成王概率（近似）</th></tr></thead><tbody>${kingRows}</tbody></table></div><div class="note" style="margin-top:8px">果王每个合格2×2的两颗普通株各判定一次；某颗成功后立刻吞掉四格，所以后一颗不再获得机会，窗口实际成功率略低于独立近似。已有果王产出的品种在规划时暂不继续扩张果王区。</div></div>
+    <div class="card"><div class="card-h"><h3><span class="ico" style="background:#7a6543">参</span>当前采用的概率参数</h3><span class="spacer"></span><span class="tag">${F.at ? '拟合更新 ' + esc(fmtClock(F.at)) : '尚未拟合'}</span></div><div class="table-wrap"><table><thead><tr><th>参数</th><th>阶段</th><th>含义</th><th>当前概率</th></tr></thead><tbody>${V2_PARAM_KEYS.map(k => `<tr><td class="mono">${k}</td><td>${V2_PARAM_META[k].stage}</td><td>${esc(V2_PARAM_META[k].label)}</td><td class="num">${(P[k] * 100).toFixed(4)}%</td></tr>`).join('')}</tbody></table></div><div class="tiny muted" style="margin-top:6px">均值预测是长期频率的粗略参考；单次结果随机，某天全普通也很正常。可在「规则与异常」页调整参数或恢复自动拟合。</div></div></div></div>`;
+}
+
+
+/* staged-v2 · 规划器：多品类均衡 + 未出果王品种优先试阵；不采购、不覆盖已有植株，不改库存直到用户点按计划种完。 */
+function v2PlannerSummary() {
+  const events = state.events || [], produced = new Set(events.filter(e => e.type === MUT_KING).map(e => e.crop));
+  return { producedKing: [...produced], note: produced.size ? `已产出果王的品种：${[...produced].join('、')}` : '尚无品种产出果王' };
+}
+function computePlanV2() {
+  const R = state.rules, day = state.day, rows = state.rows, cols = state.cols, P = R.v2.params;
+  const excluded = new Set(state.noBuy || []), notes = [], warnings = [];
+  const vb = state.board.map(c => ({ ...c }));
+  const origEmpty = vb.map((c, i) => c.crop ? -1 : i).filter(i => i >= 0);
+  const avail = {}; ALL_CROPS.forEach(c => { const v = invOf(c); avail[c] = { ab: v.ab || 0, st: v.st || 0, fast: v.fast || 0, slow: v.slow || 0, seed: v.seed || 0 }; });
+  const actions = new Map(), plannedVariants = {}, usedCount = {};
+  const producedKing = new Set((state.events || []).filter(e => e.type === MUT_KING).map(e => e.crop));
+  ALL_CROPS.forEach(c => { if ((invOf(c).king || 0) > 0) producedKing.add(c); });
+  const beforeWindows = v2KingWindows(vb, rows, cols);
+  // 1) 果王优先：只给还没有产出过果王的品种；手里必须已有丰、奇各至少1株；优先给当前变异存量少的品种。
+  const variantCount = c => { const v = invOf(c); return (v.ab || 0) + (v.st || 0) + (v.king || 0); };
+  const kingCandidates = ALL_CROPS.filter(c => !excluded.has(c) && !producedKing.has(c) && avail[c].ab > 0 && avail[c].st > 0)
+    .sort((a, b) => variantCount(a) - variantCount(b) || ALL_CROPS.indexOf(a) - ALL_CROPS.indexOf(b));
+  let newKingWindows = 0;
+  for (const crop of kingCandidates) {
+    while (avail[crop].ab > 0 && avail[crop].st > 0 && (avail[crop].seed + avail[crop].fast + avail[crop].slow) >= 4) {
+      let found = null;
+      outer: for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 2; c++) {
+        const need = [r * cols + c, r * cols + c + 1, r * cols + c + 2, (r + 1) * cols + c, (r + 1) * cols + c + 1, (r + 1) * cols + c + 2];
+        if (need.every(i => vb[i] && !vb[i].crop)) { found = { r, c, need }; break outer; }
+      }
+      if (!found) break;
+      const { r, c, need } = found; const anchorTop = (plannedVariants[crop] && plannedVariants[crop].ab > plannedVariants[crop].st) ? MUT_ST : MUT_AB; const anchorBot = anchorTop === MUT_AB ? MUT_ST : MUT_AB;
+      // 2×3：中列上下两颗为相反固定株，左右两列各2颗同种普通苗 → 左右各一个合格2×2窗口
+      const puts = [[need[1], crop, anchorTop, true], [need[4], crop, anchorBot, true]];
+      for (const idx of [need[0], need[3], need[2], need[5]]) puts.push([idx, crop, '普通', false]);
+      let ok = true; const tempAvail = { ...avail[crop] };
+      for (const [idx, cp, kind, variant] of puts) { if (variant) { if (tempAvail[kind === MUT_AB ? 'ab' : 'st'] <= 0) { ok = false; break; } tempAvail[kind === MUT_AB ? 'ab' : 'st']--; } else { if (tempAvail.fast > 0) tempAvail.fast--; else if (tempAvail.slow > 0) tempAvail.slow--; else if (tempAvail.seed > 0) tempAvail.seed--; else { ok = false; break; } } }
+      if (!ok) break;
+      for (const [idx, cp, kind, variant] of puts) {
+        const cell = vb[idx]; const item = { idx, crop: cp, purpose: variant ? 'king-anchor' : 'king-plain', origin: 'v2-king', planted: day };
+        if (variant) { cell.crop = cp; cell.mut = kind; cell.form = '变异株'; cell.fast = true; cell.cycle = 1; cell.planted = day; avail[crop][kind === MUT_AB ? 'ab' : 'st']--; plannedVariants[cp] = plannedVariants[cp] || { ab: 0, st: 0 }; if (kind === MUT_AB) plannedVariants[cp].ab++; else plannedVariants[cp].st++; item.mut = kind; item.form = '变异株'; item.fast = true; }
+        else { const pick = avail[crop].fast > 0 ? ['fast', '苗', true] : avail[crop].slow > 0 ? ['slow', '苗', false] : ['seed', '种子', true]; avail[crop][pick[0]]--; cell.crop = cp; cell.mut = null; cell.form = pick[1]; cell.fast = pick[2]; cell.cycle = 1; cell.planted = day; item.form = pick[1]; item.fast = pick[2]; item.origin = 'v2-king'; }
+        item.planted = day; actions.set(idx, item); usedCount[cp] = (usedCount[cp] || 0) + 1;
+      }
+      newKingWindows += 2;
+    }
+  }
+  if (kingCandidates.length === 0) notes.push({ type: 'info', text: producedKing.size ? `本期不新建果王区：已出过果王的品种（${[...producedKing].join('、')}）暂不继续扩张；其余作物仓库里没有同时具备丰硕固定株与奇异固定株各至少1株的品种。` : '本期不新建果王区：仓库里暂时没有同时具备丰硕、奇异固定株各至少1株的品种。' });
+  else if (newKingWindows === 0) notes.push({ type: 'info', text: `有资格试阵的品种（${kingCandidates.join('、')}）当前找不到连续空位容纳“2×3：两颗相反固定株＋四颗同种普通株”，未强行挤占；先保留库存。` });
+  else notes.push({ type: 'info', text: `按“已有丰奇各至少1株、未产出过果王、变异存量较少优先”投放了果王试阵，新增 ${newKingWindows} 个合格窗口；普通位优先使用已有快苗/慢苗。` });
+  // 2) 剩余空位：其他可种作物按变异存量缺口加权轮转，尽量多品类；高变异的一天熟作物降权，但库存允许且其他不足时仍可补位。
+  const plantable = c => !excluded.has(c) && (avail[c].fast + avail[c].slow + avail[c].seed > 0);
+  const totalVar = ALL_CROPS.reduce((a, c) => a + variantCount(c), 0), avgVar = totalVar / Math.max(1, ALL_CROPS.length);
+  const weights = {}; ALL_CROPS.forEach(c => { const v = variantCount(c); weights[c] = 1 + Math.max(0, avgVar - v) * 1.5 + (v === 0 ? 0.75 : 0); });
+  const free = origEmpty.filter(i => !actions.has(i));
+  for (const idx of free) {
+    const cands = ALL_CROPS.filter(c => plantable(c) && !(actions.has(idx)));
+    if (!cands.length) break;
+    const r = Math.floor(idx / cols), c = idx % cols;
+    let best = null, bestScore = -Infinity;
+    for (const cp of cands) {
+      const cnt = usedCount[cp] || 0; let adj = 0; for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < rows && cc >= 0 && cc < cols && vb[rr * cols + cc].crop === cp) adj++; }
+      const score = weights[cp] / (cnt + 1) - 0.08 * adj;
+      if (score > bestScore) { bestScore = score; best = cp; }
+    }
+    const pick = avail[best].fast > 0 ? ['fast', '苗', true] : avail[best].slow > 0 ? ['slow', '苗', false] : ['seed', '种子', true]; avail[best][pick[0]]--;
+    const cell = vb[idx]; cell.crop = best; cell.mut = null; cell.form = pick[1]; cell.fast = pick[2]; cell.cycle = 1; cell.planted = day;
+    actions.set(idx, { idx, crop: best, purpose: 'stripe', origin: 'v2-balanced', form: pick[1], fast: pick[2], planted: day }); usedCount[best] = (usedCount[best] || 0) + 1;
+  }
+  const items = [...actions.values()].sort((a, b) => a.idx - b.idx); const byCrop = {};
+  items.forEach(it => { const o = byCrop[it.crop] = byCrop[it.crop] || { fast: 0, slow: 0, seed: 0, ab: 0, st: 0, buy: 0, lack: 0, total: 0 }; o.total++; if (it.mut === MUT_AB) o.ab++; else if (it.mut === MUT_ST) o.st++; else if (it.form === '苗' && it.fast) o.fast++; else if (it.form === '苗') o.slow++; else o.seed++; });
+  const layoutWindows = v2KingWindows(vb, rows, cols).length;
+  const plainItems = items.filter(x => !x.mut), anchorItems = items.filter(x => x.mut);
+  notes.push({ type: 'info', text: `普通空位分配：以“当前变异库存越低，名额权重越高”轮转，并轻微避开同种相邻；品种按仓库快照、快苗→慢苗→种子供种。参数估计会随每日标注更新，布局也应随库存与变异存量重新生成。` });
+  if (free.length > items.filter(x => x.origin === 'v2-balanced').length) notes.push({ type: 'idle', text: `还有 ${free.length - items.filter(x => x.origin === 'v2-balanced').length} 个空位暂时没有可种库存，先留空。` });
+  warnings.push('staged-v2 为概率模型：规划只提高期望机会，不能保证当天一定出变异或果王。');
+  return { day, items, byCrop, buyNeeds: [], notes, warnings, targets: {}, excluded: [...excluded], supportNeed: {}, plannedVariants, layoutWindows, total: items.length, anchorCount: anchorItems.length, abCount: anchorItems.filter(x => x.mut === MUT_AB).length, stCount: anchorItems.filter(x => x.mut === MUT_ST).length, plainCount: plainItems.length, buyCount: 0, lackCount: 0, v2: { beforeWindows: beforeWindows.length, newKingWindows, weights, producedKing: [...producedKing] } };
+}
+
+
+/* =====================================================================
    07 · 交互事件、存档导入导出、启动
    ===================================================================== */
 function closeMask(sel) { const m = $(sel); if (m) m.classList.remove('on'); }
@@ -4018,6 +4396,7 @@ document.addEventListener('click', ev => {
     case 'cell-remove': cellRemove(); break;
     case 'cell-plant': cellPlant(); break;
     case 'rule-save': saveRulesFromForm(); break;
+    case 'v2-refit': restoreV2AutoFit(); break;
     case 'copy-anomalies': copyAnomalyReport(); break;
     case 'autosave-manage': case 'autosave-connect': case 'autosave-auth': case 'autosave-sync': case 'autosave-disconnect':
       onAutoSaveAction(act); break;
@@ -4054,7 +4433,9 @@ function init() {
   try { blankShapeFixed = applyBlankShapeCorrection(); } catch (e) { console.warn('空白新档形状升级失败', e); }
   let historyRecovered = 0;
   try { historyRecovered = ensureDailyHistoryBackfill(); } catch (e) { console.warn('复原每日历史失败', e); }
-  if (patched || calendarFixed || blankShapeFixed || historyRecovered) saveState();
+  let v2Migrated = false;
+  try { if (isV2Rules(state.rules)) { if (state.rules.v2.autoRefit) v2RefitModel(state); } else v2Migrated = enableV2Rules(state); } catch (e) { console.warn('三阶段规则迁移/拟合失败', e); }
+  if (patched || calendarFixed || blankShapeFixed || historyRecovered || v2Migrated) saveState();
   bindPreviewMap();
   renderAll();
   try { initAutoSave(); } catch (e) { console.warn('初始化自动存档失败', e); }
@@ -4069,6 +4450,8 @@ function init() {
     setTimeout(() => toast('空白新档的默认田地已升级为最新的 <b>9×10=90格</b>（库存与历史未动）。', 3600), 350);
   } else if (historyRecovered) {
     setTimeout(() => toast(`已根据现有记录尽力复原 <b>${historyRecovered}</b> 天历史，可在「每日历史」查看；带「推」的格子是推算，不是原始快照。`, 4600), 350);
+  } else if (v2Migrated) {
+    setTimeout(() => toast('变异规则已升级为三阶段模型（果王→奇异→丰硕）。概率参数是历史数据的探索估计，可在「规则与异常」查看或修改；规划目标也改为多品类与果王优先。', 5200), 350);
   }
   window.__XBGD__ = {
     get state() { return state; }, get preview() { return previewPlan; }, get ui() { return ui; },
@@ -4092,6 +4475,7 @@ function init() {
     , reconstructDaySnapshot, buildFullDailySnapshot, captureDailySnapshot, ensureDailyHistoryBackfill, mergeDailyHistory, historyQuality, normalizeHistorySnapshot
     , historyStats, historyDateText, historyCellHTML, importHistoryFile, exportDailyHistory, renderHistory
     , pullHistoryFromConnectedFile
+    , v2RefitModel, v2SimulateStages, v2KingTrialProb, v2StrangeProb, v2AbundantProb, v2TrainingRows, v2KingGroupShape, computePlanV2, renderRulesV2, renderStatsV2
   };
 }
 init();
