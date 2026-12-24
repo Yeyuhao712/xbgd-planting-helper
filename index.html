@@ -420,6 +420,10 @@ mark{background:#fff0bf;color:inherit;padding:0 2px;border-radius:3px}
 .v2-obs-table th:first-child,.v2-obs-table td:first-child{text-align:left}
 .v2-obs-table td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .v2-mini-table th:not(:first-child),.v2-mini-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+/* 标注/施肥棋盘与首页布局同尺寸同顶线：让操作格完整落在常见900px高视口内 */
+#view-mark .board-wrap{margin-top:25px}
+#view-fert .board-wrap{margin-top:66px}
+@media(max-width:960px){#view-mark .board-wrap,#view-fert .board-wrap{margin-top:4px}}
 </style>
 </head>
 <body>
@@ -464,6 +468,15 @@ mark{background:#fff0bf;color:inherit;padding:0 2px;border-radius:3px}
     <div class="modal-h"><h3 id="buyTitle">需要购买种子</h3><span class="tag gold" id="buyStep"></span><button class="modal-close" data-act="buy-cancel" title="暂不决定">×</button></div>
     <div class="modal-b" id="buyBody"></div>
     <div class="modal-f" id="buyFoot"></div>
+  </div>
+</div>
+
+<!-- 规划建议：把部分在田幼苗铲回背包（在种子采购询问之前确认） -->
+<div class="mask" id="maskShovel" role="dialog" aria-modal="true">
+  <div class="modal mid">
+    <div class="modal-h"><h3 id="shovelTitle">规划建议 · 铲回部分幼苗</h3><span class="tag gold" id="shovelStep"></span><button class="modal-close" data-act="shovel-cancel" title="暂不决定">×</button></div>
+    <div class="modal-b" id="shovelBody"></div>
+    <div class="modal-f" id="shovelFoot"></div>
   </div>
 </div>
 
@@ -1173,8 +1186,8 @@ function rotationCmp(a, b) {
   return plainStock(b) - plainStock(a);
 }
 
-function computePlan() {
-  if (isV2Rules(state.rules)) return computePlanV2();
+function computePlan(opts = {}) {
+  if (isV2Rules(state.rules)) return computePlanV2(opts);
   const day = state.day, rows = state.rows, cols = state.cols, board = state.board;
   const excluded = new Set(state.noBuy || []);
   const actions = new Map();       // idx -> {idx,crop,kind:'king-anchor'|'king-plain'|'stripe',mut?,origin}
@@ -1485,7 +1498,7 @@ function bindPreviewMap() {
   ui.previewMap = new Map();
   if (previewPlan && previewPlan.day === state.day) previewPlan.items.forEach(it => ui.previewMap.set(it.idx, it));
 }
-function planReady() { return !!(previewPlan && previewPlan.day === state.day && !previewPlan.buyNeeds.length); }
+function planReady() { return !!(previewPlan && previewPlan.day === state.day && !previewPlan.buyNeeds.length && !(previewPlan.shovelBacks && previewPlan.shovelBacks.length)); }
 function finalPlanToast() {
   const p = previewPlan;
   if (!p) return;
@@ -1495,10 +1508,12 @@ function finalPlanToast() {
   toast(`布局已定：待种 <b>${p.total}</b> 格${bits.length ? '（' + bits.join('，') + '）' : ''}，点「按计划种完」才会扣库存。`, 3800);
 }
 function generatePlan() {
-  previewPlan = computePlan();
+  previewPlan = computePlan({ allowShovel: true });
   bindPreviewMap();
   renderAll();
-  if (previewPlan.buyNeeds.length) {
+  if (previewPlan.shovelBacks && previewPlan.shovelBacks.length) {
+    closeMask('#maskBuy'); openShovelDialog();
+  } else if (previewPlan.buyNeeds.length) {
     openBuyDialog();
   } else {
     closeMask('#maskBuy');
@@ -1506,11 +1521,11 @@ function generatePlan() {
   }
 }
 function replanAfterDecision() {
-  previewPlan = computePlan();
+  previewPlan = computePlan({ allowShovel: false });
   bindPreviewMap();
   renderAll();
   if (previewPlan.buyNeeds.length) openBuyDialog();
-  else { closeMask('#maskBuy'); finalPlanToast(); }
+  else { closeMask('#maskBuy'); if (!(previewPlan.shovelBacks && previewPlan.shovelBacks.length)) finalPlanToast(); }
 }
 function openBuyDialog() {
   if (!previewPlan || !previewPlan.buyNeeds.length) return;
@@ -1715,10 +1730,12 @@ function renderToday() {
     </div>`);
   });
   const kingHTML = kingRows.length ? kingRows.join('') : `<div class="empty-state">仓库和田里都还没有丰硕 / 奇异固定株。先在普通区种出变异，铲起入库后这里会自动提示开始尝试果王。</div>`;
-  const planPending = activePlan && activePlan.buyNeeds.length > 0;
+  const shovelPendingUI = !!(activePlan && activePlan.shovelBacks && activePlan.shovelBacks.length);
+  const planPending = activePlan && (activePlan.buyNeeds.length > 0 || shovelPendingUI);
 
   const todo = [];
-  if (planPending) todo.push(`<div class="note warn"><b>采购还没确认完</b>：今日布局需要购买种子，请在弹出的询问里选择买得到 / 买不到；确认完才会生成可执行的计划。</div>`);
+  if (shovelPendingUI) todo.push(`<div class="note warn"><b>布局建议先铲回 ${activePlan.shovelBacks.length} 株地里的苗，再继续排。</b> 请在弹窗里确认铲回、保留田地重排，或暂不决定；确认前不会清格或改仓库。${activePlan.buyNeeds.length ? '铲回确认之后才会继续采购询问。' : ''}<div style="margin-top:6px"><button class="btn sm primary" data-act="reopen-shovel">查看铲回建议 →</button></div></div>`);
+  else if (planPending) todo.push(`<div class="note warn"><b>采购还没确认完</b>：今日布局需要购买种子，请在弹出的询问里选择买得到 / 买不到；确认完才会生成可执行的计划。</div>`);
   if (ripe.length) todo.push(`<div class="note ok"><b>今天有 ${ripe.length} 株可收作物成熟了。</b> 去「成熟标注」标出发生变异的植株，其余按普通收获；未成熟的继续留在地里。<div style="margin-top:6px"><button class="btn sm primary" data-tab="mark">去标注 / 收获 →</button></div></div>`);
   else todo.push(`<div class="note"><b>今天暂时没有可收的成熟株。</b> 未成熟的继续留在地里；可以去右侧仓库补录库存，或先生成 / 执行今日布局。</div>`);
   if (activePlan && !planPending) todo.push(`<div class="note info"><b>今日布局已就绪：</b>计划补种 ${activePlan.total} 格。点棋盘上方「按计划种完」才会真正扣库存并种下。</div>`);
@@ -1784,7 +1801,7 @@ function renderToday() {
       </div>
     </div>
     <div class="card" style="margin-top:0">
-      <div class="card-h"><h3><span class="ico" style="background:#5b7745">图</span>今日布局明细</h3><span class="tag">${activePlan ? (planPending ? '采购待确认' : '可执行') : plantedToday ? '今日已种完' : '未生成'}</span></div>
+      <div class="card-h"><h3><span class="ico" style="background:#5b7745">图</span>今日布局明细</h3><span class="tag">${activePlan ? (shovelPendingUI ? '铲回待确认' : planPending ? '采购待确认' : '可执行') : plantedToday ? '今日已种完' : '未生成'}</span></div>
       <div id="planDetail">${renderPlanDetail(activePlan, plantedToday)}</div>
     </div>`;
   renderPlanBar();
@@ -1841,7 +1858,7 @@ function renderPlanBar() {
     bar.innerHTML = `<span class="pt">还没生成布局</span><span class="pd muted">点右上「生成今日布局」→ 按库存排果王试种与普通条带 → 如需买种子会先问你 → 点「按计划种完」。</span>${buys}`;
     return;
   }
-  const pending = p.buyNeeds.length > 0;
+  const shovelPending = !!(p.shovelBacks && p.shovelBacks.length), pending = p.buyNeeds.length > 0 || shovelPending;
   bar.className = 'planbar';
   const mix = [];
   const total = { fast: 0, slow: 0, seed: 0, ab: 0, st: 0 };
@@ -1859,17 +1876,18 @@ function renderPlanBar() {
   if (total.seed) mix.push(`<span class="mixchip">种子 ${total.seed}</span>`);
   if (total.ab) mix.push(`<span class="mixchip anchor">丰硕株 ${total.ab}</span>`);
   if (total.st) mix.push(`<span class="mixchip anchor">奇异株 ${total.st}</span>`);
-  if (pending) mix.push(`<span class="mixchip" style="color:var(--soil);border-color:#e7d1a8">还需采购 ${p.buyCount} 颗</span>`);
+  if (shovelPending) mix.push(`<span class="mixchip" style="color:#8a3b22;border-color:#e7bca8">先铲回 ${p.shovelBacks.length} 株</span>`);
+  if (p.buyNeeds.length > 0) mix.push(`<span class="mixchip" style="color:var(--soil);border-color:#e7d1a8">还需采购 ${p.buyCount} 颗</span>`);
   bar.innerHTML = `
-    <span class="pt">${pending ? '布局草案 · 等你确认采购' : '今日布局 · 已可执行'}</span>
+    <span class="pt">${shovelPending ? '布局草案 · 等你确认是否铲回在田苗' : pending ? '布局草案 · 等你确认采购' : '今日布局 · 已可执行'}</span>
     <span class="sepv"></span>
     <span class="pd">待种 <b>${p.total - p.lackCount}</b> 格 · 果王固定株 <b>${p.abCount + p.stCount}</b> · 普通株 <b>${p.plainCount}</b> · 完整果王窗口 <b>${p.layoutWindows}</b></span>
     <span class="mixchips">${mix.join('')}</span>
     <span class="spacer"></span>
     ${pending
-      ? `<button class="btn sm primary" data-act="reopen-buy">继续确认采购</button>`
+      ? `<button class="btn sm primary" data-act="${shovelPending ? 'reopen-shovel' : 'reopen-buy'}">${shovelPending ? '查看并确认铲回' : '继续确认采购'}</button>`
       : `<button class="btn sm primary" data-act="apply-plan">✓ 按计划种完</button><button class="btn sm ghost" data-act="generate">重新生成</button>`}
-    <span class="pd muted">${pending ? '确认前不会扣库存、也不会种下' : '点「按计划种完」才真正扣库存并种下'}</span>
+    <span class="pd muted">${pending ? '确认前不会铲苗、不会扣库存、也不会种下' : '点「按计划种完」才真正扣库存并种下'}</span>
     ${buys}`;
 }
 
@@ -2074,44 +2092,54 @@ function renderMark() {
     : `今天没有到成熟日的可收株。未成熟的继续留在地里；果王固定株只保留不摘。若你确实看到与规则不符的情况（例如还没成熟就变异），也可以直接点那株去标注，系统会先提醒冲突，由你确认是标注有误还是规则需要记录。`;
   const disabled = (ripe.length === 0 && anySel === 0);
   $('#view-mark').innerHTML = `
-    <div class="card">
-      <div class="card-h">
-        <h3><span class="ico" style="background:var(--st)">标</span>成熟标注与收获结算 <span class="tag gold">${ripe.length} 株待判定</span><span class="tag purple">${held.length} 株固定保留</span></h3>
-      </div>
-      <div class="note ${ripe.length ? 'warn' : ''}" style="margin-bottom:11px">${hint}</div>
-      <div class="toolrow">
-        <div class="seg" id="markSeg">
-          <button data-act="mark-mode" data-mode="AB" class="${ui.markMode === 'AB' ? 'on ab' : ''}">丰硕</button>
-          <button data-act="mark-mode" data-mode="ST" class="${ui.markMode === 'ST' ? 'on st' : ''}">奇异</button>
-          <button data-act="mark-mode" data-mode="KING" class="${ui.markMode === 'KING' ? 'on king' : ''}">果王 · 选 4 格</button>
+    <div class="grid2 mark-layout">
+      <div class="stack">
+        <div class="card">
+          <div class="card-h">
+            <h3><span class="ico" style="background:var(--st)">标</span>成熟标注与收获结算</h3>
+            <span class="tag gold">${ripe.length} 株待判定</span><span class="tag purple">${held.length} 株固定保留</span>
+          </div>
+          <div class="toolrow">
+            <div class="seg" id="markSeg">
+              <button data-act="mark-mode" data-mode="AB" class="${ui.markMode === 'AB' ? 'on ab' : ''}">丰硕</button>
+              <button data-act="mark-mode" data-mode="ST" class="${ui.markMode === 'ST' ? 'on st' : ''}">奇异</button>
+              <button data-act="mark-mode" data-mode="KING" class="${ui.markMode === 'KING' ? 'on king' : ''}">果王 · 选 4 格</button>
+            </div>
+            <span class="counter" id="markCounter"></span>
+            <span class="spacer"></span>
+            <button class="btn sm ghost" data-act="mark-clear" ${anySel ? '' : 'disabled'}>清空选择</button>
+          </div>
+          <div class="board-wrap"><div class="board" id="boardMark" style="--cols:${state.cols}">${boardHTML}</div></div>
+          <div class="legend">
+            <span><span class="sw gold"></span>金框＝今天成熟可收</span>
+            <span><span class="sw held"></span>紫底 丰/奇＝固定株·保留不摘</span>
+            <span><span class="sw green"></span>绿框＝标为丰硕</span>
+            <span><span class="sw blue"></span>蓝框＝标为奇异</span>
+            <span><span class="sw purple"></span>紫框＝选入果王组（角标是组号）</span>
+            <span>半透明＝未成熟；点到它们会触发时点冲突提醒</span>
+          </div>
         </div>
-        <span class="counter" id="markCounter"></span>
-        <span class="spacer"></span>
-        <button class="btn sm ghost" data-act="mark-clear" ${anySel ? '' : 'disabled'}>清空选择</button>
       </div>
-      <div class="board-wrap"><div class="board" id="boardMark" style="--cols:${state.cols}">${boardHTML}</div></div>
-      <div class="legend">
-        <span><span class="sw gold"></span>金框＝今天成熟可收</span>
-        <span><span class="sw held"></span>紫底 丰/奇＝固定株·保留不摘</span>
-        <span><span class="sw green"></span>绿框＝标为丰硕</span>
-        <span><span class="sw blue"></span>蓝框＝标为奇异</span>
-        <span><span class="sw purple"></span>紫框＝选入果王组（角标是组号）</span>
-        <span>半透明＝未成熟；点到它们会触发时点冲突提醒</span>
-      </div>
-      <div class="action-row">
-        <button class="btn primary" data-act="mark-submit" ${disabled ? 'disabled' : ''}>提交标注与收获结算 →</button>
-        <span class="tiny muted">提交后：标为丰/奇的成熟株「铲起」入库并清空该格；果王组四格清空、果王株入库；未标记的成熟株普通收获（多茬作物进入下一茬，原地继续长）。</span>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-h"><h3><span class="ico" style="background:#3f6d83">操</span>成熟时你会做的操作 · 页面按这个口径记账</h3></div>
-      <div class="small" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px 20px;color:#544b3c;line-height:1.8">
-        <div>Ⅰ　普通、未变异的成熟株：提交后自动记普通收获。</div>
-        <div>Ⅱ　未成熟植株：继续留在地里，不动。</div>
-        <div>Ⅲ　果王：同一 2×2 标为一组，四格清空、入库 <b>1 株果王变异株</b>。</div>
-        <div>Ⅳ　收获变异株：页面按「<b>铲起</b>」入库丰/奇变异株并清空原格，可重新种下。</div>
-        <div>Ⅴ　留作果王阵型的固定株：紫底保留，不参与普通收获、不自动清掉。</div>
-        <div>Ⅵ　果王区的普通位：和别处一样成熟、可标注丰/奇并铲起入库；只有固定株不摘。</div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-h"><h3><span class="ico" style="background:var(--st)">标</span>标注提示与提交</h3></div>
+          <div class="note ${ripe.length ? 'warn' : ''}" style="margin-top:0">${hint}</div>
+          <div class="action-row" style="margin-top:11px">
+            <button class="btn primary" data-act="mark-submit" ${disabled ? 'disabled' : ''}>提交标注与收获结算 →</button>
+            <span class="tiny muted">提交后：标为丰/奇的成熟株「铲起」入库并清空该格；果王组四格清空、果王株入库；未标记的成熟株普通收获（多茬作物进入下一茬，原地继续长）。</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3><span class="ico" style="background:#3f6d83">操</span>成熟时你会做的操作 · 页面按这个口径记账</h3></div>
+          <div class="small" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px;color:#544b3c;line-height:1.8">
+            <div>Ⅰ　普通、未变异的成熟株：提交后自动记普通收获。</div>
+            <div>Ⅱ　未成熟植株：继续留在地里，不动。</div>
+            <div>Ⅲ　果王：同一 2×2 标为一组，四格清空、入库 <b>1 株果王变异株</b>。</div>
+            <div>Ⅳ　收获变异株：页面按「<b>铲起</b>」入库丰/奇变异株并清空原格，可重新种下。</div>
+            <div>Ⅴ　留作果王阵型的固定株：紫底保留，不参与普通收获、不自动清掉。</div>
+            <div>Ⅵ　果王区的普通位：和别处一样成熟、可标注丰/奇并铲起入库；只有固定株不摘。</div>
+          </div>
+        </div>
       </div>
     </div>`;
   updateMarkCounter();
@@ -3012,17 +3040,7 @@ function renderFertilizer() {
     <div class="grid2">
       <div class="stack">
         <div class="card">
-          <div class="card-h"><h3><span class="ico" style="background:#9a6b20">肥</span>施肥记录 <span class="tag green">当前生效 ${active.length} 株</span><span class="tag">${state.rows} × ${state.cols} = ${state.rows * state.cols} 格</span></h3><span class="spacer"></span><span class="small">当前画笔：<b>${esc(modeLabel)}</b></span></div>
-          <div class="note info" style="margin-bottom:10px">
-            <b>记录口径：</b>同一株同一时间<b>只能施一种肥，且不可替换</b>；肥效<b>到该作物成熟时结束</b>，成熟结算后自动失效；多茬作物下一茬可重新施。<br>
-            点下面选一种肥，再点地块标记。只记录你实际施的肥，不扣肥料库存、不替你决定施肥。<b>果王区中间已成熟的丰/奇固定株无法施肥</b>（图中紫底金边的格子，点击会被拒绝）。速生肥只对<b>未成熟且非明日成熟</b>的作物有效：当前茬成熟日提前1天，之后续茬恢复原熟制。
-          </div>
-          <div class="toolrow">
-            <div class="seg" id="fertSeg">
-              ${FERT_IDS.map(id => `<button data-act="fert-mode" data-fert="${id}" class="${mode === id ? 'on ' + FERT[id].key : ''}">${FERT[id].short} · ${FERT[id].name}</button>`).join('')}
-              <button data-act="fert-mode" data-fert="__undo" class="${mode === '__undo' ? 'on undo' : ''}">撤销记录</button>
-            </div>
-          </div>
+          <div class="card-h"><h3><span class="ico" style="background:#9a6b20">肥</span>施肥记录 <span class="tag green">当前生效 ${active.length} 株</span><span class="tag">${state.rows} × ${state.cols} = ${state.rows * state.cols} 格</span></h3></div>
           <div class="board-wrap"><div class="board" id="boardFert" style="--cols:${state.cols}">${boardHTML}</div></div>
           <div class="legend">
             <span><span class="sw gold"></span>金框＝成熟可收（可追记精品/硕果；速生对已成熟无效）</span>
@@ -3049,8 +3067,15 @@ function renderFertilizer() {
       <div class="stack">
         <div class="card">
           <div class="card-h"><h3><span class="ico" style="background:#6d5a9a">择</span>选择要记录的肥料</h3></div>
+          <div class="toolrow">
+            <div class="seg" id="fertSeg">
+              ${FERT_IDS.map(id => `<button data-act="fert-mode" data-fert="${id}" class="${mode === id ? 'on ' + FERT[id].key : ''}">${FERT[id].short} · ${FERT[id].name}</button>`).join('')}
+              <button data-act="fert-mode" data-fert="__undo" class="${mode === '__undo' ? 'on undo' : ''}">撤销记录</button>
+            </div>
+          </div>
+          <div class="note info" style="margin-top:10px;margin-bottom:0"><b>记录口径：</b>同一株同一时间<b>只能施一种肥，且不可替换</b>；肥效<b>到该作物成熟时结束</b>，成熟结算后自动失效；多茬作物下一茬可重新施。点上面选一种肥，再点地块标记；只记录你实际施的肥，不扣肥料库存、不替你决定施肥。<b>果王区中间已成熟的丰/奇固定株无法施肥</b>；速生只对<b>未成熟且非明日成熟</b>的作物有效，当前茬成熟日提前1天。
           ${cards}
-          <div class="note" style="margin-top:10px"><b>概率怎么考虑肥料：</b>每次成熟结算把当时生效的肥料写进逐株判定明细；果王窗口记录四格各自的肥料。统计页会保留总体实际概率，并额外按<b>未施肥 / 硕果 / 精品 / 速生 / 混合</b>分层展示实际次数、机会、概率。<br><span class="tiny">我们不知道精品提高多少、硕果降低多少，所以不编造加权系数；等样本够了，分层数据会直接显示差异。施肥是你自己决定的，不是随机对照，分层差异只能说明相关，不能直接当因果。</span></div>
+          <div class="note" style="margin-top:10px"><b>新三阶段模型怎么使用肥料：</b>奇异、丰硕只读取<b>被判定株自己</b>的肥料（精品对奇异/丰硕加 b1/c1，硕果加 b2/c2；系数均可正可负）。邻株用什么肥不计入该株概率，邻域只数普通同种/异种株数。果王仍按定义读取2×2内两颗普通株的精品数 a1、硕果数 a2；速生只改变成熟日，不进概率公式。</div>
         </div>
         <div class="card">
           <div class="card-h"><h3><span class="ico" style="background:#3d7c70">效</span>当前生效中的肥效</h3></div>
@@ -4177,8 +4202,9 @@ function v2TakeOrdinaryStock(stock, need) {
   for (let i = 0; i < need; i++) { if (tmp.fast > 0) { tmp.fast--; picks.push(['苗', true]); } else if (tmp.slow > 0) { tmp.slow--; picks.push(['苗', false]); } else if (tmp.seed > 0) { tmp.seed--; picks.push(['种子', true]); } else return null; }
   return { picks, left: tmp };
 }
-function computePlanV2() {
+function computePlanV2(opts = {}) {
   const R = state.rules, day = state.day, rows = state.rows, cols = state.cols;
+  const allowShovel = opts.allowShovel !== false;
   const excluded = new Set(state.noBuy || []), notes = [], warnings = [];
   const vb = state.board.map(c => ({ ...c })), origEmpty = vb.map((c, i) => c.crop ? -1 : i).filter(i => i >= 0);
   const avail = {}; ALL_CROPS.forEach(c => { const v = invOf(c); avail[c] = { ab: v.ab || 0, st: v.st || 0, fast: v.fast || 0, slow: v.slow || 0, seed: v.seed || 0 }; });
@@ -4186,6 +4212,18 @@ function computePlanV2() {
   const producedKing = new Set((state.events || []).filter(e => e.type === MUT_KING).map(e => e.crop));
   ALL_CROPS.forEach(c => { if ((invOf(c).king || 0) > 0) producedKing.add(c); });
   const beforeWindows = v2KingWindows(vb, rows, cols), balance0 = v2BalanceState(state);
+  const preAvg = ALL_CROPS.reduce((a, c) => a + balance0[c].total, 0) / Math.max(1, ALL_CROPS.length);
+  // 可选的“铲回背包”候选：只选未成熟、未保留、且没有生效肥料的普通株（避免浪费肥效/影响成熟果）。
+  // 规划时只在虚拟田里把它们视为空位+幼苗库存；用户确认前绝不改真实田/仓库。
+  const removable = new Map(), removals = new Map();
+  if (allowShovel) state.board.forEach((cell, idx) => {
+    if (!cell.crop || isHeld(cell) || cell.fert) return;
+    const due = nextHarvestDay(cell); if (due == null || due <= day) return;
+    const b = balance0[cell.crop], rem = due - day;
+    let cost = 100 + Math.max(0, preAvg - b.total) * 10;
+    if (b.missingAb || b.missingSt) cost += 80;
+    removable.set(idx, { idx, r: cell.r, c: cell.c, crop: cell.crop, cycle: cell.cycle, due, remaining: rem, returnKey: rem > 1 ? 'slow' : 'fast', formAtShovel: rem > 1 ? '慢苗' : '快苗', cost });
+  });
   // ---------- 1) 果王：仅未产出过果王的品种，库存丰、奇各≥1；优先总变异存量少的 ----------
   const kingCandidates = ALL_CROPS.filter(c => !excluded.has(c) && !producedKing.has(c) && avail[c].ab > 0 && avail[c].st > 0).sort((a, b) => balance0[a].total - balance0[b].total || ALL_CROPS.indexOf(a) - ALL_CROPS.indexOf(b));
   let newKingWindows = 0;
@@ -4196,12 +4234,19 @@ function computePlanV2() {
       let top = cur.ab <= cur.st ? MUT_AB : MUT_ST, bot = top === MUT_AB ? MUT_ST : MUT_AB;
       if (avail[crop][top === MUT_AB ? 'ab' : 'st'] <= 0) { top = bot; bot = top === MUT_AB ? MUT_ST : MUT_AB; }
       if (avail[crop].ab <= 0 || avail[crop].st <= 0) break;
-      let found = null;
+      let found = null, bestCost = Infinity, bestRemove = [];
       outer: for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 2; c++) {
         const need = [r * cols + c, r * cols + c + 1, r * cols + c + 2, (r + 1) * cols + c, (r + 1) * cols + c + 1, (r + 1) * cols + c + 2];
-        if (need.every(i => vb[i] && !vb[i].crop)) { found = need; break outer; }
+        let ok = true, cost = 0, take = [];
+        for (const i of need) { if (!vb[i]) { ok = false; break; } if (!vb[i].crop) continue; const rmv = removable.get(i); if (!rmv || removals.has(i) || vb[i].crop !== rmv.crop) { ok = false; break; } cost += rmv.cost; take.push(i); }
+        if (ok && cost < bestCost) { bestCost = cost; found = need; bestRemove = take; if (cost === 0) break outer; }
       }
       if (!found) break;
+      // 先在虚拟田执行建议铲回：真实库存/田地都不动；把返苗计入规划可用库存，再排这一块。
+      for (const idx of bestRemove) {
+        const rmv = removable.get(idx); removals.set(idx, { ...rmv }); avail[rmv.crop][rmv.returnKey]++;
+        Object.assign(vb[idx], { crop: null, form: null, fast: true, planted: 0, cycle: 1, since: null, mut: null, fert: null });
+      }
       const stockPick = v2TakeOrdinaryStock(avail[crop], 4); if (!stockPick) break;
       // 两颗固定株恰为 top、bot 各一颗（必然1丰+1奇）。用原始库存减已计划数，再扣本轮各1。
       const origCrop = { ab: invOf(crop).ab || 0, st: invOf(crop).st || 0 }, already = plannedVariants[crop] || { ab: 0, st: 0 };
@@ -4220,6 +4265,12 @@ function computePlanV2() {
   if (kingCandidates.length === 0) notes.push({ type: 'info', text: producedKing.size ? `本期不新建果王区：已出过果王的品种（${[...producedKing].join('、')}）暂不继续扩张；其余作物仓库里没有同时具备丰硕、奇异固定株各至少1株的品种。` : '本期不新建果王区：仓库里暂时没有同时具备丰硕、奇异固定株各至少1株的品种。' });
   else if (newKingWindows === 0) notes.push({ type: 'info', text: `有资格试阵的品种（${kingCandidates.join('、')}）当前找不到连续空位容纳“2×3：两颗相反固定株＋四颗同种普通苗”，未强行挤占；先保留库存。` });
   else notes.push({ type: 'info', text: `果王优先：按“已有丰奇各至少1株、未产出过果王、变异存量较少优先”给 ${Object.keys(plannedVariants).join('、')} 投放试阵，新增 ${newKingWindows} 个合格窗口；同种普通株放在固定株两侧成簇，本身也会提高该品种的丰硕邻居机会。` });
+  const shovelBacks = [...removals.values()].sort((a, b) => a.idx - b.idx), shovelByCrop = {};
+  shovelBacks.forEach(s => { const o = shovelByCrop[s.crop] = shovelByCrop[s.crop] || { fast: 0, slow: 0, total: 0 }; o.total++; o[s.returnKey]++; });
+  if (shovelBacks.length) {
+    const kingUse = [...new Set(newKingWindows ? kingCandidates.filter(c => (plannedVariants[c] && plannedVariants[c].ab + plannedVariants[c].st >= 2)) : [])];
+    notes.push({ type: 'info', text: `为了腾出连续的果王试阵空间，建议先铲回背包 ${shovelBacks.length} 株「未成熟、无保留、无生效肥料」的普通苗：${Object.entries(shovelByCrop).map(([c, o]) => `${c} ${o.total}株→${o.fast ? '快苗' + o.fast : ''}${o.fast && o.slow ? '、' : ''}${o.slow ? '慢苗' + o.slow : ''}`).join('；')}。这会在你点确认后立即写回仓库并清空原格；未确认前田地和库存都不变。` });
+  }
 
   // ---------- 2) 剩余空位：字典序优先级 ----------
   const plantable = c => !excluded.has(c) && (avail[c].fast + avail[c].slow + avail[c].seed > 0);
@@ -4235,7 +4286,7 @@ function computePlanV2() {
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue; const x = vb[rr * cols + cc]; if (!x.crop || x.mut) continue; if (x.crop === crop) same++; else other++; }
     return { same, other };
   }
-  const free = origEmpty.filter(i => !actions.has(i));
+  const free = [...new Set([...origEmpty, ...removals.keys()])].filter(i => !actions.has(i)).sort((a, b) => a - b);
   for (const idx of free) {
     const cands = ALL_CROPS.filter(plantable); if (!cands.length) break;
     let best = null, bestScore = -Infinity;
@@ -4279,9 +4330,57 @@ function computePlanV2() {
   const layoutWindows = v2KingWindows(vb, rows, cols).length, plainItems = items.filter(x => !x.mut), anchorItems = items.filter(x => x.mut);
   if (free.length > items.filter(x => x.origin === 'v2-balanced').length) notes.push({ type: 'idle', text: `还有 ${free.length - items.filter(x => x.origin === 'v2-balanced').length} 个空位暂时没有可种库存，先留空。` });
   warnings.push('staged-v2 为概率模型：规划只提高期望机会，不能保证当天一定出变异或果王。');
-  return { day, items, byCrop, buyNeeds: [], notes, warnings, targets: {}, excluded: [...excluded], supportNeed: {}, plannedVariants, layoutWindows, total: items.length, anchorCount: anchorItems.length, abCount: anchorItems.filter(x => x.mut === MUT_AB).length, stCount: anchorItems.filter(x => x.mut === MUT_ST).length, plainCount: plainItems.length, buyCount: 0, lackCount: 0, v2: { beforeWindows: beforeWindows.length, newKingWindows, producedKing: [...producedKing], planBalance, balance0, avgVar } };
+  return { day, items, byCrop, buyNeeds: [], notes, warnings, targets: {}, excluded: [...excluded], supportNeed: {}, plannedVariants, layoutWindows, total: items.length, anchorCount: anchorItems.length, abCount: anchorItems.filter(x => x.mut === MUT_AB).length, stCount: anchorItems.filter(x => x.mut === MUT_ST).length, plainCount: plainItems.length, buyCount: 0, lackCount: 0, shovelBacks, shovelReturn: { total: shovelBacks.length, fast: shovelBacks.filter(x => x.returnKey === 'fast').length, slow: shovelBacks.filter(x => x.returnKey === 'slow').length, byCrop: shovelByCrop }, v2: { beforeWindows: beforeWindows.length, newKingWindows, producedKing: [...producedKing], planBalance, balance0, avgVar, allowedShovel: allowShovel } };
 }
 function allCropsIndex(c) { return ALL_CROPS.indexOf(c); }
+
+/** 用户确认后，把规划建议的未成熟普通苗逐株铲回背包：更新真实库存、清空格子、留下可审计流水。全量校验成功才原子执行。 */
+function applyPlannedShovelBacks(list) {
+  if (!Array.isArray(list) || !list.length) return { ok: false, reason: 'nothing' };
+  const seen = new Set(), checked = [];
+  for (const s of list) {
+    const idx = Number(s.idx); if (!Number.isInteger(idx) || idx < 0 || idx >= state.board.length || seen.has(idx)) return { ok: false, reason: 'invalid-index', idx }; seen.add(idx);
+    const cell = state.board[idx]; if (!cell || !cell.crop || cell.crop !== s.crop) return { ok: false, reason: 'changed-crop', idx };
+    if (isHeld(cell) || cell.fert || isRipe(cell)) return { ok: false, reason: 'not-eligible', idx };
+    const due = nextHarvestDay(cell), rem = due == null ? null : due - state.day, key = rem != null && rem > 1 ? 'slow' : 'fast';
+    if (rem == null || rem <= 0) return { ok: false, reason: 'not-growing', idx }; checked.push({ idx, cell, crop: cell.crop, due, rem, key });
+  }
+  const at = nowISO(), byCrop = {}, cells = [];
+  for (const q of checked) {
+    const inv = invOf(q.crop); inv[q.key] = (inv[q.key] || 0) + 1; const g = byCrop[q.crop] = byCrop[q.crop] || { fast: 0, slow: 0 }; g[q.key]++;
+    if (q.cell.fert) logFertExpiry(q.cell, state.day, '随规划铲回背包移除');
+    cells.push({ r: q.cell.r, c: q.cell.c, idx: q.idx, crop: q.crop, cycle: q.cell.cycle, due: q.due, remaining: q.rem, returned: q.key });
+    clearCell(q.cell);
+  }
+  const fast = checked.filter(x => x.key === 'fast').length, slow = checked.length - fast;
+  const audit = { id: uid('inv'), at, day: state.day, kind: '规划铲回幼苗入库', source: 'planner-v2-confirmed', reason: '用户确认规划建议：把部分未成熟、未保留、无生效肥料的普通苗铲回背包，以重排果王/均衡布局', occupied: checked.length, normalToSeedling: { fast, slow }, variants: { ab: 0, st: 0 }, byCrop, cells };
+  state.inventoryAudit = Array.isArray(state.inventoryAudit) ? state.inventoryAudit : []; state.inventoryAudit.push(audit);
+  touchedInventory(); invalidatePreview(); return { ok: true, total: checked.length, fast, slow, byCrop, cells, audit };
+}
+function openShovelDialog() {
+  const p = previewPlan; if (!p || !p.shovelBacks || !p.shovelBacks.length) return;
+  const list = p.shovelBacks, sr = p.shovelReturn || { total: list.length, fast: list.filter(x => x.returnKey === 'fast').length, slow: list.filter(x => x.returnKey === 'slow').length, byCrop: {} };
+  $('#shovelStep').textContent = `第${state.day}天 · 建议 ${list.length} 株`;
+  const rows = list.map(s => `<tr><td class="mono">${s.r + 1}行${s.c + 1}列</td><td>${esc(s.crop)}</td><td>第${s.cycle || 1}茬</td><td>第${s.due}天熟（还${s.remaining}天）</td><td><span class="pill ${s.returnKey === 'fast' ? 'ok' : 'st'}">${s.formAtShovel}</span></td></tr>`).join('');
+  const groups = Object.entries(sr.byCrop).map(([c, o]) => `<span class="pill">${esc(c)} ${o.total}株 → ${o.fast ? '快苗 +' + o.fast : ''}${o.fast && o.slow ? '、' : ''}${o.slow ? '慢苗 +' + o.slow : ''}</span>`).join('');
+  $('#shovelBody').innerHTML = `<div class="note warn" style="margin-top:0"><b>为了让果王试阵/均衡布局有更连贯的地块，新规划建议先铲回下面这些地里的苗。</b>只选择<b>未成熟、不是保留固定株、且没有生效肥料</b>的普通株；已经成熟可收的、带精品的、带硕果的、固定丰/奇株都不会动。</div>
+    <div class="purchase-box" style="margin-top:10px"><div class="purchase-q">确认后会立刻按当前距成熟天数转为幼苗进背包：<b>次日熟苗 +${sr.fast}</b>、<b>两日熟苗 +${sr.slow}</b>，合计 <b>${list.length}</b> 株；原格清空，然后自动重算布局，再继续确认是否有种子采购。<br><span class="tiny muted">游戏里请同步把这些位置的苗铲回背包；本页面确认时就会同步更新仓库与地块并写入库存审计流水。</span></div><div class="purchase-meta">${groups}</div></div>
+    <div class="table-wrap" style="margin-top:10px;max-height:230px;overflow:auto"><table><thead><tr><th>位置</th><th>作物</th><th>原茬次</th><th>当前成熟日</th><th>回到背包</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="note" style="margin-top:9px"><b>不铲也可以：</b>选「保留田地，按现有空位重排」不会改田或库存，但可能排不出连续的果王2×3试阵。选「暂不决定」则本次布局草案不执行，当前作物、仓库都不变。</div>`;
+  $('#shovelTitle').textContent = '规划建议 · 是否先把这些苗铲回背包？';
+  $('#shovelFoot').innerHTML = `<button class="btn ghost" data-act="shovel-cancel">暂不决定</button><button class="btn" data-act="shovel-decline">保留田地，按现有空位重排</button><button class="btn primary" data-act="shovel-confirm">确认铲回 ${list.length} 株并入背包，继续布局</button>`;
+  $('#maskShovel').classList.add('on');
+}
+function confirmShovelBacks() {
+  const p = previewPlan; if (!p || !p.shovelBacks || !p.shovelBacks.length) { closeMask('#maskShovel'); return null; }
+  const r = applyPlannedShovelBacks(p.shovelBacks); closeMask('#maskShovel');
+  if (!r.ok) { previewPlan = null; bindPreviewMap(); saveState(); renderAll(); toast(`未能执行铲回（${r.reason || '状态已变化'}），没有改动田或仓库，请重新生成布局。`, 3600); return null; }
+  replanAfterDecision(); saveState();
+  toast(`已确认铲回 <b>${r.total}</b> 株：仓库快苗 +${r.fast}、慢苗 +${r.slow}；${r.cells.length} 格已清空并重排布局。`, 4600);
+  return r;
+}
+function declineShovelBacks() { closeMask('#maskShovel'); replanAfterDecision(); toast('已保留原地里的苗；按现有空位重排，不铲回。', 3000); }
+function cancelShovelBacks() { closeMask('#maskShovel'); previewPlan = null; bindPreviewMap(); saveState(); renderAll(); toast('已暂缓规划：没有铲回任何苗，田地与仓库未变。', 3200); }
 
 
 /* =====================================================================
@@ -4466,6 +4565,10 @@ document.addEventListener('click', ev => {
     case 'clear-preview': invalidatePreview(); renderAll(); toast('已清除布局预览；田里的作物没有变化。'); break;
     case 'apply-plan': applyPlan(); break;
     case 'reopen-buy': openBuyDialog(); break;
+    case 'reopen-shovel': openShovelDialog(); break;
+    case 'shovel-confirm': confirmShovelBacks(); break;
+    case 'shovel-decline': declineShovelBacks(); break;
+    case 'shovel-cancel': cancelShovelBacks(); break;
     case 'buy-cancel': cancelBuy(); break;
     case 'buy-yes': buyYes(); break;
     case 'buy-no': buyNo(); break;
@@ -4567,6 +4670,7 @@ function init() {
     , historyStats, historyDateText, historyCellHTML, importHistoryFile, exportDailyHistory, renderHistory
     , pullHistoryFromConnectedFile
     , v2RefitModel, v2SimulateStages, v2KingTrialProb, v2StrangeProb, v2AbundantProb, v2TrainingRows, v2KingGroupShape, computePlanV2, renderRulesV2, renderStatsV2
+    , applyPlannedShovelBacks, openShovelDialog, confirmShovelBacks, declineShovelBacks, cancelShovelBacks
   };
 }
 init();
