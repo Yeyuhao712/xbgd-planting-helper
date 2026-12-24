@@ -4213,16 +4213,17 @@ function computePlanV2(opts = {}) {
   ALL_CROPS.forEach(c => { if ((invOf(c).king || 0) > 0) producedKing.add(c); });
   const beforeWindows = v2KingWindows(vb, rows, cols), balance0 = v2BalanceState(state);
   const preAvg = ALL_CROPS.reduce((a, c) => a + balance0[c].total, 0) / Math.max(1, ALL_CROPS.length);
-  // 可选的“铲回背包”候选：只选未成熟、未保留、且没有生效肥料的普通株（避免浪费肥效/影响成熟果）。
+  // 可选的“铲回背包”候选：未成熟、未保留的普通株；带生效肥料的也允许，铲回时该肥效按规则失效，用户下次种植会重新标注。
   // 规划时只在虚拟田里把它们视为空位+幼苗库存；用户确认前绝不改真实田/仓库。
   const removable = new Map(), removals = new Map();
   if (allowShovel) state.board.forEach((cell, idx) => {
-    if (!cell.crop || isHeld(cell) || cell.fert) return;
+    if (!cell.crop || isHeld(cell)) return;
     const due = nextHarvestDay(cell); if (due == null || due <= day) return;
     const b = balance0[cell.crop], rem = due - day;
     let cost = 100 + Math.max(0, preAvg - b.total) * 10;
     if (b.missingAb || b.missingSt) cost += 80;
-    removable.set(idx, { idx, r: cell.r, c: cell.c, crop: cell.crop, cycle: cell.cycle, due, remaining: rem, returnKey: rem > 1 ? 'slow' : 'fast', formAtShovel: rem > 1 ? '慢苗' : '快苗', cost });
+    if (cell.fert) cost += 5; // 仅在同条件下略优先保留有肥的株，不禁止；确有布局收益照样建议铲回
+    removable.set(idx, { idx, r: cell.r, c: cell.c, crop: cell.crop, cycle: cell.cycle, due, remaining: rem, returnKey: rem > 1 ? 'slow' : 'fast', formAtShovel: rem > 1 ? '慢苗' : '快苗', fertType: cell.fert ? cell.fert.type : null, cost });
   });
   // ---------- 1) 果王：仅未产出过果王的品种，库存丰、奇各≥1；优先总变异存量少的 ----------
   const kingCandidates = ALL_CROPS.filter(c => !excluded.has(c) && !producedKing.has(c) && avail[c].ab > 0 && avail[c].st > 0).sort((a, b) => balance0[a].total - balance0[b].total || ALL_CROPS.indexOf(a) - ALL_CROPS.indexOf(b));
@@ -4269,7 +4270,8 @@ function computePlanV2(opts = {}) {
   shovelBacks.forEach(s => { const o = shovelByCrop[s.crop] = shovelByCrop[s.crop] || { fast: 0, slow: 0, total: 0 }; o.total++; o[s.returnKey]++; });
   if (shovelBacks.length) {
     const kingUse = [...new Set(newKingWindows ? kingCandidates.filter(c => (plannedVariants[c] && plannedVariants[c].ab + plannedVariants[c].st >= 2)) : [])];
-    notes.push({ type: 'info', text: `为了腾出连续的果王试阵空间，建议先铲回背包 ${shovelBacks.length} 株「未成熟、无保留、无生效肥料」的普通苗：${Object.entries(shovelByCrop).map(([c, o]) => `${c} ${o.total}株→${o.fast ? '快苗' + o.fast : ''}${o.fast && o.slow ? '、' : ''}${o.slow ? '慢苗' + o.slow : ''}`).join('；')}。这会在你点确认后立即写回仓库并清空原格；未确认前田地和库存都不变。` });
+    const fertCount = shovelBacks.filter(x => x.fertType).length;
+    notes.push({ type: 'info', text: `为了腾出连续的果王试阵空间，建议先铲回背包 ${shovelBacks.length} 株未成熟的普通苗（其中有生效肥料 ${fertCount} 株，铲回后肥效失效，下次种植请重新标注）：${Object.entries(shovelByCrop).map(([c, o]) => `${c} ${o.total}株→${o.fast ? '快苗' + o.fast : ''}${o.fast && o.slow ? '、' : ''}${o.slow ? '慢苗' + o.slow : ''}`).join('；')}。这会在你点确认后立即写回仓库并清空原格；未确认前田地和库存都不变。` });
   }
 
   // ---------- 2) 剩余空位：字典序优先级 ----------
@@ -4341,31 +4343,32 @@ function applyPlannedShovelBacks(list) {
   for (const s of list) {
     const idx = Number(s.idx); if (!Number.isInteger(idx) || idx < 0 || idx >= state.board.length || seen.has(idx)) return { ok: false, reason: 'invalid-index', idx }; seen.add(idx);
     const cell = state.board[idx]; if (!cell || !cell.crop || cell.crop !== s.crop) return { ok: false, reason: 'changed-crop', idx };
-    if (isHeld(cell) || cell.fert || isRipe(cell)) return { ok: false, reason: 'not-eligible', idx };
+    if (isHeld(cell) || isRipe(cell)) return { ok: false, reason: 'not-eligible', idx };
     const due = nextHarvestDay(cell), rem = due == null ? null : due - state.day, key = rem != null && rem > 1 ? 'slow' : 'fast';
     if (rem == null || rem <= 0) return { ok: false, reason: 'not-growing', idx }; checked.push({ idx, cell, crop: cell.crop, due, rem, key });
   }
-  const at = nowISO(), byCrop = {}, cells = [];
+  const at = nowISO(), byCrop = {}, cells = [], fertsExpired = [];
   for (const q of checked) {
     const inv = invOf(q.crop); inv[q.key] = (inv[q.key] || 0) + 1; const g = byCrop[q.crop] = byCrop[q.crop] || { fast: 0, slow: 0 }; g[q.key]++;
-    if (q.cell.fert) logFertExpiry(q.cell, state.day, '随规划铲回背包移除');
+    if (q.cell.fert) { fertsExpired.push({ type: q.cell.fert.type, logId: q.cell.fert.logId || null, crop: q.crop, r: q.cell.r, c: q.cell.c }); logFertExpiry(q.cell, state.day, '随规划铲回背包移除，下次种植需重新标注'); }
     cells.push({ r: q.cell.r, c: q.cell.c, idx: q.idx, crop: q.crop, cycle: q.cell.cycle, due: q.due, remaining: q.rem, returned: q.key });
     clearCell(q.cell);
   }
   const fast = checked.filter(x => x.key === 'fast').length, slow = checked.length - fast;
-  const audit = { id: uid('inv'), at, day: state.day, kind: '规划铲回幼苗入库', source: 'planner-v2-confirmed', reason: '用户确认规划建议：把部分未成熟、未保留、无生效肥料的普通苗铲回背包，以重排果王/均衡布局', occupied: checked.length, normalToSeedling: { fast, slow }, variants: { ab: 0, st: 0 }, byCrop, cells };
+  const audit = { id: uid('inv'), at, day: state.day, kind: '规划铲回幼苗入库', source: 'planner-v2-confirmed', reason: '用户确认规划建议：把部分未成熟、未保留的普通苗铲回背包，以重排果王/均衡布局；带生效肥料的苗，其肥效随铲回失效，下次重新标注', occupied: checked.length, normalToSeedling: { fast, slow }, variants: { ab: 0, st: 0 }, byCrop, cells, fertsExpired };
   state.inventoryAudit = Array.isArray(state.inventoryAudit) ? state.inventoryAudit : []; state.inventoryAudit.push(audit);
-  touchedInventory(); invalidatePreview(); return { ok: true, total: checked.length, fast, slow, byCrop, cells, audit };
+  touchedInventory(); invalidatePreview(); return { ok: true, total: checked.length, fast, slow, byCrop, cells, fertsExpired, audit };
 }
 function openShovelDialog() {
   const p = previewPlan; if (!p || !p.shovelBacks || !p.shovelBacks.length) return;
   const list = p.shovelBacks, sr = p.shovelReturn || { total: list.length, fast: list.filter(x => x.returnKey === 'fast').length, slow: list.filter(x => x.returnKey === 'slow').length, byCrop: {} };
   $('#shovelStep').textContent = `第${state.day}天 · 建议 ${list.length} 株`;
-  const rows = list.map(s => `<tr><td class="mono">${s.r + 1}行${s.c + 1}列</td><td>${esc(s.crop)}</td><td>第${s.cycle || 1}茬</td><td>第${s.due}天熟（还${s.remaining}天）</td><td><span class="pill ${s.returnKey === 'fast' ? 'ok' : 'st'}">${s.formAtShovel}</span></td></tr>`).join('');
+  const rows = list.map(s => `<tr><td class="mono">${s.r + 1}行${s.c + 1}列</td><td>${esc(s.crop)}</td><td>第${s.cycle || 1}茬</td><td>第${s.due}天熟（还${s.remaining}天）</td><td>${s.fertType ? `<span class="pill warn">${esc(s.fertType)} · 铲回后失效</span>` : '<span class="muted">无</span>'}</td><td><span class="pill ${s.returnKey === 'fast' ? 'ok' : 'st'}">${s.formAtShovel}</span></td></tr>`).join('');
   const groups = Object.entries(sr.byCrop).map(([c, o]) => `<span class="pill">${esc(c)} ${o.total}株 → ${o.fast ? '快苗 +' + o.fast : ''}${o.fast && o.slow ? '、' : ''}${o.slow ? '慢苗 +' + o.slow : ''}</span>`).join('');
-  $('#shovelBody').innerHTML = `<div class="note warn" style="margin-top:0"><b>为了让果王试阵/均衡布局有更连贯的地块，新规划建议先铲回下面这些地里的苗。</b>只选择<b>未成熟、不是保留固定株、且没有生效肥料</b>的普通株；已经成熟可收的、带精品的、带硕果的、固定丰/奇株都不会动。</div>
-    <div class="purchase-box" style="margin-top:10px"><div class="purchase-q">确认后会立刻按当前距成熟天数转为幼苗进背包：<b>次日熟苗 +${sr.fast}</b>、<b>两日熟苗 +${sr.slow}</b>，合计 <b>${list.length}</b> 株；原格清空，然后自动重算布局，再继续确认是否有种子采购。<br><span class="tiny muted">游戏里请同步把这些位置的苗铲回背包；本页面确认时就会同步更新仓库与地块并写入库存审计流水。</span></div><div class="purchase-meta">${groups}</div></div>
-    <div class="table-wrap" style="margin-top:10px;max-height:230px;overflow:auto"><table><thead><tr><th>位置</th><th>作物</th><th>原茬次</th><th>当前成熟日</th><th>回到背包</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const fertN = list.filter(s => s.fertType).length;
+  $('#shovelBody').innerHTML = `<div class="note warn" style="margin-top:0"><b>为了让果王试阵/均衡布局有更连贯的地块，新规划建议先铲回下面这些地里的苗。</b>只选择<b>未成熟、不是保留固定株</b>的普通株；已经成熟可收的、固定丰/奇株不会动。<b>带生效肥料的苗也可以铲回</b>（本次建议 ${fertN} 株）：铲回后原肥效失效，回到背包的苗本身不再带肥；下次重新种下后，按你实际用的肥料重新标注即可。</div>
+    <div class="purchase-box" style="margin-top:10px"><div class="purchase-q">确认后会立刻按当前距成熟天数转为幼苗进背包：<b>次日熟苗 +${sr.fast}</b>、<b>两日熟苗 +${sr.slow}</b>，合计 <b>${list.length}</b> 株；原格清空、相关肥效标记失效并写入施肥流水，然后自动重算布局，再继续确认是否有种子采购。<br><span class="tiny muted">游戏里请同步把这些位置的苗铲回背包；本页面确认时就会同步更新仓库、地块与肥效记录，并写入库存审计流水。</span></div><div class="purchase-meta">${groups}</div></div>
+    <div class="table-wrap" style="margin-top:10px;max-height:230px;overflow:auto"><table><thead><tr><th>位置</th><th>作物</th><th>原茬次</th><th>当前成熟日</th><th>在田肥料</th><th>回到背包</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="note" style="margin-top:9px"><b>不铲也可以：</b>选「保留田地，按现有空位重排」不会改田或库存，但可能排不出连续的果王2×3试阵。选「暂不决定」则本次布局草案不执行，当前作物、仓库都不变。</div>`;
   $('#shovelTitle').textContent = '规划建议 · 是否先把这些苗铲回背包？';
   $('#shovelFoot').innerHTML = `<button class="btn ghost" data-act="shovel-cancel">暂不决定</button><button class="btn" data-act="shovel-decline">保留田地，按现有空位重排</button><button class="btn primary" data-act="shovel-confirm">确认铲回 ${list.length} 株并入背包，继续布局</button>`;
@@ -4376,7 +4379,7 @@ function confirmShovelBacks() {
   const r = applyPlannedShovelBacks(p.shovelBacks); closeMask('#maskShovel');
   if (!r.ok) { previewPlan = null; bindPreviewMap(); saveState(); renderAll(); toast(`未能执行铲回（${r.reason || '状态已变化'}），没有改动田或仓库，请重新生成布局。`, 3600); return null; }
   replanAfterDecision(); saveState();
-  toast(`已确认铲回 <b>${r.total}</b> 株：仓库快苗 +${r.fast}、慢苗 +${r.slow}；${r.cells.length} 格已清空并重排布局。`, 4600);
+  toast(`已确认铲回 <b>${r.total}</b> 株：仓库快苗 +${r.fast}、慢苗 +${r.slow}；${r.cells.length} 格已清空${r.fertsExpired && r.fertsExpired.length ? `，${r.fertsExpired.length} 株原肥效已标记失效（下次种植请重新标注）` : ''}，已重排布局。`, 5200);
   return r;
 }
 function declineShovelBacks() { closeMask('#maskShovel'); replanAfterDecision(); toast('已保留原地里的苗；按现有空位重排，不铲回。', 3000); }
