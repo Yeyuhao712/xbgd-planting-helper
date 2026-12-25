@@ -4190,12 +4190,14 @@ function renderStatsV2() {
 }
 
 
-/* staged-v2 · 规划器 v3：保留既有完整果王阵型，优先延长纵向交替固定株链。
+/* staged-v2 · 规划器 v4：保留既有完整果王阵型，果王区优先做“三列”纵向交替固定株链（锚列居中、左右各一列普通株）。
+   新果王区一律先建完整三列核心；核心建成后如有剩余固定株/苗，可向末端一侧延伸（外框仍三列、每行+1窗，普通位照常产出变异）。
+   三列核心的普通株不是沉没成本：它们同样在成熟时独立进行奇异/丰硕判定，因此扩大果王区兼得果王机会与普通变异。
    几何：同一品种的固定株在某一列上下交替（丰/奇/丰…），每一株的两侧都种同种普通株时：
      2行→2个果王窗口；每多1行，只需再1株相反固定株+两侧各1普通株，窗口增加2个（L行→2(L−1)窗口）。
    允许铲回：未成熟普通苗（可带生效肥料）＋不在任何现有完整果王窗口里的已种丰/奇固定株（回仓为固定株）。
    现有完整果王窗口的四格全部锁定不动。铲回只在用户确认后执行；草案不改真实田/仓库。
-   果王之后，剩余空位仍按“覆盖每个作物丰奇→同种丰奇均衡→全局品类数量接近”的字典序安排。 */
+   果王之后，剩余空位按“覆盖每个作物丰奇→同种丰奇均衡→全局品类数量接近”的字典序；覆盖层先按库存给每个缺型品种公平配额，防止单一作物吃光名额。 */
 function v2PlannerSummary() {
   const produced = new Set((state.events || []).filter(e => e.type === MUT_KING).map(e => e.crop));
   return { producedKing: [...produced], note: produced.size ? `已产出果王的品种：${[...produced].join('、')}` : '尚无品种产出果王' };
@@ -4247,8 +4249,10 @@ function computePlanV2(opts = {}) {
   for (let iter = 0; iter < 40; iter++) {
     const curCount = v2KingWindows(vb, rows, cols).length; let best = null;
     for (const crop of candidates) {
-      for (let ac = 0; ac < cols; ac++) for (let r0 = 0; r0 < rows - 1; r0++) for (let r1 = r0 + 1; r1 < rows; r1++) for (const startType of [MUT_AB, MUT_ST]) for (let mask = 1; mask <= 3; mask++) {
+      for (let ac = 0; ac < cols; ac++) for (let r0 = 0; r0 < rows - 1; r0++) for (let r1 = r0 + 1; r1 < rows; r1++) for (const startType of [MUT_AB, MUT_ST]) for (const mask of [3, 1, 2]) {
         if ((mask & 1) && ac === 0) continue; if ((mask & 2) && ac === cols - 1) continue;
+        // 新果王区必须三列（锚列+左右各一列普通株）；只有已建成的三列核心可以在末端向任一侧再延伸一行（仍是三列外框，增加普通株与机会）。
+        if (mask !== 3 && !kingLog.some(k => k.mask === 3 && k.crop === crop && k.anchorCol === ac && r1 >= k.rows[0] - 1 && r0 <= k.rows[1] - 1)) continue;
         const removeMap = new Map(); let needAB = 0, needST = 0, needOrd = 0, ok = true, removeCost = 0;
         // 锚列：每行一株固定株，类型上下交替
         for (let r = r0; r <= r1 && ok; r++) {
@@ -4297,7 +4301,7 @@ function computePlanV2(opts = {}) {
       const pick = avail[crop].fast > 0 ? ['fast', '苗', true] : avail[crop].slow > 0 ? ['slow', '苗', false] : ['seed', '种子', true]; avail[crop][pick[0]]--; v2SetVirtualPlant(cell, crop, day, null); cell.form = pick[1]; cell.fast = pick[2]; locked.add(idx); addedOrd++; usedCount[crop] = (usedCount[crop] || 0) + 1;
       actions.set(idx, { idx, crop, purpose: 'king-plain', origin: 'v2-king-chain', form: pick[1], fast: pick[2], planted: day });
     }
-    kingLog.push({ crop, anchorCol: ac, rows: [r0 + 1, r1 + 1], length: r1 - r0 + 1, gain, addedAB, addedST, addedOrd, removed: [...removeMap.values()].map(x => x.idx) });
+    kingLog.push({ crop, anchorCol: ac, rows: [r0 + 1, r1 + 1], length: r1 - r0 + 1, mask, gain, addedAB, addedST, addedOrd, removed: [...removeMap.values()].map(x => x.idx) });
   }
   const newKingWindows = v2KingWindows(vb, rows, cols).length - beforeCount;
   const chainKinds = Object.keys(plannedVariants);
@@ -4307,7 +4311,8 @@ function computePlanV2(opts = {}) {
   } else {
     // 描述每条链：长度与新增窗口
     if (beforeCount) notes.push({ type: 'ok', text: `先保护昨日已有的 ${beforeCount} 个完整果王窗口：其固定株与普通位均标为锁定，不会被铲或被新方案覆盖。` });
-    notes.push({ type: 'info', text: `果王布局升级为“纵向交替链”：${kingLog.map(k => `${k.crop} 第${k.anchorCol + 1}列 ${k.rows[0]}～${k.rows[1]}行（${k.length}行） → 新增${k.gain}个窗口${k.addedAB + k.addedST ? `，补固定株丰${k.addedAB}/奇${k.addedST}` : ''}${k.addedOrd ? `、普通株${k.addedOrd}` : ''}`).join('；')}。每延长1行只需再1株交替固定株+两侧各1普通株，窗口+2；比反复另起2×3更省固定株、机会更多。现在共有 ${beforeCount + newKingWindows} 个完整窗口。` });
+    const cores = kingLog.filter(k => k.mask === 3), tails = kingLog.filter(k => k.mask !== 3);
+    notes.push({ type: 'info', text: `果王区采用“三列纵向交替链”：${cores.map(k => `${k.crop} 第${k.anchorCol + 1}列 ${k.rows[0]}～${k.rows[1]}行（${k.length}行，中间锚列左右各一列普通株） → 新增${k.gain}个窗口${k.addedAB + k.addedST ? `，补固定株丰${k.addedAB}/奇${k.addedST}` : ''}${k.addedOrd ? `、普通株${k.addedOrd}` : ''}`).join('；')}。${tails.length ? `在完整三列核心之外，${tails.map(k => `${k.crop} 第${k.anchorCol + 1}列向${(k.mask & 1) ? '左' : '右'}侧再延伸至第${k.rows[1]}行`).join('；')}（利用剩余固定株/苗，多1行只添1侧仍增加机会与普通株产出）。` : ''}三列核心每多1行需1株交替固定株+左右各1普通苗，窗口+2；单侧末端延伸每多1行+1窗。果王区里的普通株同样计入正常成熟判定。现在共有 ${beforeCount + newKingWindows} 个完整窗口。` });
   }
 
   // ---------- 2) 剩余空位：字典序优先级（未变） ----------
@@ -4316,23 +4321,43 @@ function computePlanV2(opts = {}) {
   function needOf(c) { const b = balance0[c]; if (b.missingAb && b.missingSt) return 'cover-both'; if (b.missingAb) return 'cover-ab'; if (b.missingSt) return 'cover-st'; if (b.ab < b.st) return 'imbalance-ab'; if (b.st < b.ab) return 'imbalance-st'; return 'balanced'; }
   function neighborCountsFor(idx, crop) { const r = Math.floor(idx / cols), c = idx % cols; let same = 0, other = 0; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue; const x = vb[rr * cols + cc]; if (!x.crop || x.mut) continue; if (x.crop === crop) same++; else other++; } return { same, other }; }
   const free = [...new Set([...origEmpty, ...removals.keys()])].filter(i => !actions.has(i)).sort((a, b) => a - b);
+  // ②覆盖优先且公平：所有还缺丰/缺奇的品种先按库存“轮流配额”，避免某一种靠扎堆奖励吃光全部空位。
+  // 配额只限制覆盖层总数；具体每个位置仍按“缺丰→同类成簇、缺奇异→异种混邻”的方向打分。
+  const stockCount = c => avail[c].fast + avail[c].slow + avail[c].seed;
+  const coverCands = ALL_CROPS.filter(c => !excluded.has(c) && (balance0[c].missingAb || balance0[c].missingSt) && stockCount(c) > 0);
+  const quota = {}; coverCands.forEach(c => quota[c] = 0); let quotaLeft = free.length;
+  while (quotaLeft > 0) {
+    const active = coverCands.filter(c => quota[c] < stockCount(c)); if (!active.length) break;
+    active.sort((a, b) => quota[a] - quota[b] || balance0[a].total - balance0[b].total || ALL_CROPS.indexOf(a) - ALL_CROPS.indexOf(b));
+    quota[active[0]]++; quotaLeft--;
+  }
+  const quotaPlan = { ...quota };
   for (const idx of free) {
-    const cands = ALL_CROPS.filter(plantable); if (!cands.length) break; let best = null, bestScore = -Infinity;
+    let cands = coverCands.filter(c => quota[c] > 0), coverageMode = cands.length > 0;
+    if (!coverageMode) cands = ALL_CROPS.filter(plantable); if (!cands.length) break; let best = null, bestScore = -Infinity;
     for (const cp of cands) {
       const b = balance0[cp], need = needOf(cp), cnt = usedCount[cp] || 0, w = neighborCountsFor(idx, cp); let tierBase, tierTurn;
+      if (coverageMode) {
+        // 固定配额内选择当前最有利位置；同类成簇/异种混邻的奖励只在配额内发挥作用。
+        let score = 0;
+        if (need === 'cover-ab') score += w.same * 850 - w.other * 35;
+        else if (need === 'cover-st') score += w.other * 180 - w.same * 20;
+        else score += ((cnt % 2 === 0) ? w.same * 700 - w.other * 25 : w.other * 150 - w.same * 12);
+        score += Math.max(0, avgVar - b.total) * 2; if (score > bestScore) { bestScore = score; best = cp; } continue;
+      }
       if (need === 'cover-both') { tierBase = 32500; tierTurn = 85; } else if (need === 'cover-ab' || need === 'cover-st') { tierBase = 30000; tierTurn = 90; } else if (need === 'imbalance-ab' || need === 'imbalance-st') { tierBase = 5000 + Math.abs(b.ab - b.st) * 180; tierTurn = 120; } else { tierBase = 1000; tierTurn = 4; }
       const globalNeed = Math.max(0, avgVar - b.total); let score = tierBase + globalNeed * 3;
       if (need === 'cover-ab' || need === 'imbalance-ab') score += w.same * 850 - w.other * 35; else if (need === 'cover-st' || need === 'imbalance-st') score += w.other * 180 - w.same * 20; else if (need === 'cover-both') score += ((cnt % 2 === 0) ? w.same * 700 - w.other * 25 : w.other * 150 - w.same * 12); else score += w.other * 6 + w.same * 1;
       score += 60 * globalNeed / (cnt + 1); score -= cnt * tierTurn; if (score > bestScore) { bestScore = score; best = cp; }
     }
-    if (!best) break; const pick = avail[best].fast > 0 ? ['fast', '苗', true] : avail[best].slow > 0 ? ['slow', '苗', false] : ['seed', '种子', true]; avail[best][pick[0]]--;
+    if (!best) break; if (coverageMode) quota[best]--; const pick = avail[best].fast > 0 ? ['fast', '苗', true] : avail[best].slow > 0 ? ['slow', '苗', false] : ['seed', '种子', true]; avail[best][pick[0]]--;
     v2SetVirtualPlant(vb[idx], best, day, null); vb[idx].form = pick[1]; vb[idx].fast = pick[2];
     actions.set(idx, { idx, crop: best, purpose: 'stripe', origin: 'v2-balanced', form: pick[1], fast: pick[2], planted: day }); usedCount[best] = (usedCount[best] || 0) + 1;
   }
   const planBalance = ALL_CROPS.filter(c => usedCount[c] || balance0[c].total || plantable(c)).map(c => ({ crop: c, before: balance0[c], need: needOf(c), planned: usedCount[c] || 0 }));
   const coverageNeed = ALL_CROPS.filter(c => balance0[c].missingAb || balance0[c].missingSt), balancedCrops = ALL_CROPS.filter(c => !balance0[c].missingAb && !balance0[c].missingSt && balance0[c].ab !== balance0[c].st);
   notes.push({ type: 'info', text: `变异均衡优先级：第一层“每个作物丰、奇各至少1株”——目前仍缺的：${coverageNeed.length ? coverageNeed.map(c => `${c}（缺${balance0[c].missingAb && balance0[c].missingSt ? '丰+奇' : balance0[c].missingAb ? '丰' : '奇'}）`).join('、') : '无'}；第二层同种内丰/奇均衡——已有两种但不等的：${balancedCrops.length ? balancedCrops.map(c => `${c} 丰${balance0[c].ab}/奇${balance0[c].st}${balance0[c].ab < balance0[c].st ? '→缺丰，同类扎堆' : '→缺奇，多异种相邻'}`).join('、') : '无'}；第三层才是各品类变异总数接近（当前均值${avgVar.toFixed(2)}）。` });
-  notes.push({ type: 'info', text: `普通空位分配完成：缺丰的作物尽量相邻扎堆（丰硕系数 c3×同种普通邻居数），缺奇异或已均衡的尽量与异种相邻（b3×异种邻居数）。供种顺序快苗→慢苗→种子，不采购。` });
+  notes.push({ type: 'info', text: `覆盖层公平配额（缺丰/缺奇者按库存轮流获得名额，不会由单一作物吃光）：${Object.entries(quotaPlan).filter(([,n]) => n > 0).map(([c, n]) => `${c}${balance0[c].missingAb && balance0[c].missingSt ? '（缺丰+奇）' : balance0[c].missingAb ? '（缺丰）' : '（缺奇）'} ${n}株`).join('、') || '无'}。配额内缺丰的尽量同类成簇（丰硕系数 c3×同种普通邻居数），缺奇异/双缺的尽量异种混邻（b3×异种邻居数）；果王区里的普通株也照常产生变异。供种顺序快苗→慢苗→种子，不采购。` });
   const items = [...actions.values()].sort((a, b) => a.idx - b.idx), byCrop = {};
   items.forEach(it => { const o = byCrop[it.crop] = byCrop[it.crop] || { fast: 0, slow: 0, seed: 0, ab: 0, st: 0, buy: 0, lack: 0, total: 0 }; o.total++; if (it.mut === MUT_AB) o.ab++; else if (it.mut === MUT_ST) o.st++; else if (it.form === '苗' && it.fast) o.fast++; else if (it.form === '苗') o.slow++; else o.seed++; });
   const layoutWindows = v2KingWindows(vb, rows, cols).length, plainItems = items.filter(x => !x.mut), anchorItems = items.filter(x => x.mut);
