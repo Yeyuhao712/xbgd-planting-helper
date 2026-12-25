@@ -4218,6 +4218,7 @@ function v2SetVirtualPlant(cell, crop, day, mut) {
 function computePlanV2(opts = {}) {
   const R = state.rules, day = state.day, rows = state.rows, cols = state.cols;
   const allowShovel = opts.allowShovel !== false;
+  const allowBuy = opts.allowBuy !== false;
   const excluded = new Set(state.noBuy || []), notes = [], warnings = [];
   const vb = state.board.map(c => ({ ...c })), origEmpty = vb.map((c, i) => c.crop ? -1 : i).filter(i => i >= 0);
   const avail = {}; ALL_CROPS.forEach(c => { const v = invOf(c); avail[c] = { ab: v.ab || 0, st: v.st || 0, fast: v.fast || 0, slow: v.slow || 0, seed: v.seed || 0 }; });
@@ -4244,6 +4245,8 @@ function computePlanV2(opts = {}) {
   });
   const keyStock = (crop, key) => avail[crop][key] || 0;
   const kingLog = [];
+  // 仅在用户确认可购买后才允许候选使用“待买种子”；先记录为草案 buyNeeds，绝不在规划阶段改真实库存。
+  const buyPool = {}, virtualBuys = {};
   // ---------- 1) 纵向链式果王贪心：每次选“新增窗口最多、其次链更长/铲回代价更低”的可行方案 ----------
   const candidates = ALL_CROPS.filter(c => !excluded.has(c) && !producedKing.has(c));
   for (let iter = 0; iter < 40; iter++) {
@@ -4273,21 +4276,23 @@ function computePlanV2(opts = {}) {
         // 铲回本区域内不匹配的苗/固定株先回仓，再检查所需固定株与普通苗库存。
         const stock = { ...avail[crop] };
         for (const rmv of removeMap.values()) if (rmv.crop === crop) stock[rmv.returnKey] = (stock[rmv.returnKey] || 0) + 1;
-        if (needAB > stock.ab || needST > stock.st || needOrd > (stock.fast + stock.slow + stock.seed)) continue;
+        const ordinaryReady = stock.fast + stock.slow + stock.seed + (buyPool[crop] || 0), shortOrd = Math.max(0, needOrd - ordinaryReady);
+        if (needAB > stock.ab || needST > stock.st || (shortOrd > 0 && !allowBuy)) continue;
         if (!needAB && !needST && !needOrd) continue;
         // 仅对库存可行的候选做虚拟落子，精确计算新增多少完整窗口。
         const tmp = vb.map(c => ({ ...c })); for (const idx of removeMap.keys()) v2ClearVirtualCell(tmp[idx]);
         for (let r = r0; r <= r1; r++) { const idx = r * cols + ac, req = ((r - r0) % 2 === 0 ? startType : (startType === MUT_AB ? MUT_ST : MUT_AB)); if (!(tmp[idx].crop === crop && tmp[idx].mut === req)) { tmp[idx].crop = crop; tmp[idx].mut = req; tmp[idx].form = '变异株'; } }
         for (let r = r0; r <= r1; r++) for (const [bit, dc] of [[1, -1], [2, 1]]) { if (!(mask & bit)) continue; const idx = r * cols + ac + dc; if (!tmp[idx].crop) { tmp[idx].crop = crop; tmp[idx].mut = null; tmp[idx].form = '苗'; } }
         const afterCount = v2KingWindows(tmp, rows, cols).length, gain = afterCount - curCount; if (gain <= 0) continue;
-        const span = r1 - r0 + 1; const score = gain * 100000 + span * 100 - removeCost * 0.01 - needOrd * 0.1;
-        if (!best || score > best.score) best = { crop, ac, r0, r1, startType, mask, gain, span, removeMap, score };
+        const span = r1 - r0 + 1; const score = gain * 100000 + span * 100 - removeCost * 0.01 - needOrd * 0.1 - shortOrd * 800;
+        if (!best || score > best.score) best = { crop, ac, r0, r1, startType, mask, gain, span, removeMap, score, shortOrd };
       }
     }
     if (!best) break;
     const { crop, ac, r0, r1, startType, mask, removeMap, gain } = best;
     // 真实草案提交到虚拟田：先铲回（计入对应作物库存），再补固定株和普通苗。
     for (const rmv of removeMap.values()) { removals.set(rmv.idx, { ...rmv }); avail[rmv.crop][rmv.returnKey] = (avail[rmv.crop][rmv.returnKey] || 0) + 1; v2ClearVirtualCell(vb[rmv.idx]); }
+    if (best.shortOrd > 0) { buyPool[crop] = (buyPool[crop] || 0) + best.shortOrd; virtualBuys[crop] = (virtualBuys[crop] || 0) + best.shortOrd; }
     let addedAB = 0, addedST = 0, addedOrd = 0;
     for (let r = r0; r <= r1; r++) {
       const idx = r * cols + ac, req = ((r - r0) % 2 === 0 ? startType : (startType === MUT_AB ? MUT_ST : MUT_AB)), cell = vb[idx];
@@ -4298,8 +4303,14 @@ function computePlanV2(opts = {}) {
     }
     for (let r = r0; r <= r1; r++) for (const [bit, dc] of [[1, -1], [2, 1]]) {
       if (!(mask & bit)) continue; const idx = r * cols + ac + dc, cell = vb[idx]; if (cell.crop === crop && !cell.mut) { locked.add(idx); continue; }
-      const pick = avail[crop].fast > 0 ? ['fast', '苗', true] : avail[crop].slow > 0 ? ['slow', '苗', false] : ['seed', '种子', true]; avail[crop][pick[0]]--; v2SetVirtualPlant(cell, crop, day, null); cell.form = pick[1]; cell.fast = pick[2]; locked.add(idx); addedOrd++; usedCount[crop] = (usedCount[crop] || 0) + 1;
-      actions.set(idx, { idx, crop, purpose: 'king-plain', origin: 'v2-king-chain', form: pick[1], fast: pick[2], planted: day });
+      let pick, bought = false;
+      if (avail[crop].fast > 0) { avail[crop].fast--; pick = ['fast', '苗', true]; }
+      else if (avail[crop].slow > 0) { avail[crop].slow--; pick = ['slow', '苗', false]; }
+      else if (avail[crop].seed > 0) { avail[crop].seed--; pick = ['seed', '种子', true]; }
+      else if ((buyPool[crop] || 0) > 0) { buyPool[crop]--; bought = true; pick = ['seed', '种子', true]; }
+      else throw new Error('v2 planner ordinary stock accounting error: ' + crop);
+      v2SetVirtualPlant(cell, crop, day, null); cell.form = pick[1]; cell.fast = pick[2]; locked.add(idx); addedOrd++; usedCount[crop] = (usedCount[crop] || 0) + 1;
+      actions.set(idx, { idx, crop, purpose: 'king-plain', origin: 'v2-king-chain', form: pick[1], fast: pick[2], planted: day, bought });
     }
     kingLog.push({ crop, anchorCol: ac, rows: [r0 + 1, r1 + 1], length: r1 - r0 + 1, mask, gain, addedAB, addedST, addedOrd, removed: [...removeMap.values()].map(x => x.idx) });
   }
@@ -4357,9 +4368,9 @@ function computePlanV2(opts = {}) {
   const planBalance = ALL_CROPS.filter(c => usedCount[c] || balance0[c].total || plantable(c)).map(c => ({ crop: c, before: balance0[c], need: needOf(c), planned: usedCount[c] || 0 }));
   const coverageNeed = ALL_CROPS.filter(c => balance0[c].missingAb || balance0[c].missingSt), balancedCrops = ALL_CROPS.filter(c => !balance0[c].missingAb && !balance0[c].missingSt && balance0[c].ab !== balance0[c].st);
   notes.push({ type: 'info', text: `变异均衡优先级：第一层“每个作物丰、奇各至少1株”——目前仍缺的：${coverageNeed.length ? coverageNeed.map(c => `${c}（缺${balance0[c].missingAb && balance0[c].missingSt ? '丰+奇' : balance0[c].missingAb ? '丰' : '奇'}）`).join('、') : '无'}；第二层同种内丰/奇均衡——已有两种但不等的：${balancedCrops.length ? balancedCrops.map(c => `${c} 丰${balance0[c].ab}/奇${balance0[c].st}${balance0[c].ab < balance0[c].st ? '→缺丰，同类扎堆' : '→缺奇，多异种相邻'}`).join('、') : '无'}；第三层才是各品类变异总数接近（当前均值${avgVar.toFixed(2)}）。` });
-  notes.push({ type: 'info', text: `覆盖层公平配额（缺丰/缺奇者按库存轮流获得名额，不会由单一作物吃光）：${Object.entries(quotaPlan).filter(([,n]) => n > 0).map(([c, n]) => `${c}${balance0[c].missingAb && balance0[c].missingSt ? '（缺丰+奇）' : balance0[c].missingAb ? '（缺丰）' : '（缺奇）'} ${n}株`).join('、') || '无'}。配额内缺丰的尽量同类成簇（丰硕系数 c3×同种普通邻居数），缺奇异/双缺的尽量异种混邻（b3×异种邻居数）；果王区里的普通株也照常产生变异。供种顺序快苗→慢苗→种子，不采购。` });
+  notes.push({ type: 'info', text: `覆盖层公平配额（缺丰/缺奇者按库存轮流获得名额，不会由单一作物吃光）：${Object.entries(quotaPlan).filter(([,n]) => n > 0).map(([c, n]) => `${c}${balance0[c].missingAb && balance0[c].missingSt ? '（缺丰+奇）' : balance0[c].missingAb ? '（缺丰）' : '（缺奇）'} ${n}株`).join('、') || '无'}。配额内缺丰的尽量同类成簇（丰硕系数 c3×同种普通邻居数），缺奇异/双缺的尽量异种混邻（b3×异种邻居数）；果王区里的普通株也照常产生变异。供种顺序：已有快苗→慢苗→种子；只有为铺满三列果王区而确实缺种时，才会把缺口列入待确认采购，不会擅自当真。` });
   const items = [...actions.values()].sort((a, b) => a.idx - b.idx), byCrop = {};
-  items.forEach(it => { const o = byCrop[it.crop] = byCrop[it.crop] || { fast: 0, slow: 0, seed: 0, ab: 0, st: 0, buy: 0, lack: 0, total: 0 }; o.total++; if (it.mut === MUT_AB) o.ab++; else if (it.mut === MUT_ST) o.st++; else if (it.form === '苗' && it.fast) o.fast++; else if (it.form === '苗') o.slow++; else o.seed++; });
+  items.forEach(it => { const o = byCrop[it.crop] = byCrop[it.crop] || { fast: 0, slow: 0, seed: 0, ab: 0, st: 0, buy: 0, lack: 0, total: 0 }; o.total++; if (it.mut === MUT_AB) o.ab++; else if (it.mut === MUT_ST) o.st++; else if (it.bought) { o.buy++; o.seed++; } else if (it.form === '苗' && it.fast) o.fast++; else if (it.form === '苗') o.slow++; else o.seed++; });
   const layoutWindows = v2KingWindows(vb, rows, cols).length, plainItems = items.filter(x => !x.mut), anchorItems = items.filter(x => x.mut);
   const shovelBacks = [...removals.values()].sort((a, b) => a.idx - b.idx), shovelByCrop = {}, shovelReturn = { total: shovelBacks.length, fast: 0, slow: 0, ab: 0, st: 0, byCrop: shovelByCrop };
   shovelBacks.forEach(s => { const key = s.returnKey; shovelReturn[key] = (shovelReturn[key] || 0) + 1; const o = shovelByCrop[s.crop] = shovelByCrop[s.crop] || { fast: 0, slow: 0, ab: 0, st: 0, total: 0 }; o.total++; o[key]++; });
@@ -4367,9 +4378,11 @@ function computePlanV2(opts = {}) {
     const fixedN = shovelBacks.filter(x => x.kind === 'fixed').length, fertCount = shovelBacks.filter(x => x.fertType).length;
     notes.push({ type: 'info', text: `为延长果王链/腾出连续纵向空间，建议先铲回 ${shovelBacks.length} 株（普通苗 ${shovelBacks.length - fixedN} 株${fertCount ? `，其中带生效肥料${fertCount}株、失效后下次重新标注` : ''}${fixedN ? `；已种固定丰/奇 ${fixedN} 株，回仓仍为固定株` : ''}）：${Object.entries(shovelByCrop).map(([c, o]) => `${c} ${o.total}株→${[o.fast ? '快苗+' + o.fast : '', o.slow ? '慢苗+' + o.slow : '', o.ab ? '丰硕固定株+' + o.ab : '', o.st ? '奇异固定株+' + o.st : ''].filter(Boolean).join('、')}`).join('；')}。现有 ${beforeCount} 个完整果王窗口的四格均锁定，不建议铲其中任何一格；未确认前田地和库存都不变。` });
   }
+  const buyNeeds = Object.entries(virtualBuys).filter(([, qty]) => qty > 0).map(([crop, qty]) => ({ crop, qty }));
+  if (buyNeeds.length) notes.push({ type: 'warn', text: `三列果王区还差种子，规划草案需先确认采购：${buyNeeds.map(b => `${b.crop}种子 ${b.qty}颗`).join('、')}。在你确认买得到并入库前，这份草案不会扣除库存、也不会记为可执行；若买不到，会排除该作物后重排或保留现有库存方案。` });
   if (free.length > 0 && items.filter(x => x.origin === 'v2-balanced').length < free.length) notes.push({ type: 'idle', text: `有 ${free.length - items.filter(x => x.origin === 'v2-balanced').length} 个位置暂时没有可种的普通库存，先留空。` });
   warnings.push('staged-v2 为概率模型：纵向链增加的是果王判定机会，不保证当天一定出王；长链占用更多固定株/普通苗，收益与成本需结合库存。');
-  return { day, items, byCrop, buyNeeds: [], notes, warnings, targets: {}, excluded: [...excluded], supportNeed: {}, plannedVariants, layoutWindows, total: items.length, anchorCount: anchorItems.length, abCount: anchorItems.filter(x => x.mut === MUT_AB).length, stCount: anchorItems.filter(x => x.mut === MUT_ST).length, plainCount: plainItems.length, buyCount: 0, lackCount: 0, shovelBacks, shovelReturn, protectedWindows: beforeWindows.map(w => ({ r: w.r, c: w.c, crop: w.crop })), v2: { beforeWindows: beforeCount, protectedCells: [...locked].filter(i => state.board[i].crop).sort((a, b) => a - b), newKingWindows, chainLog: kingLog, producedKing: [...producedKing], planBalance, balance0, avgVar, allowedShovel: allowShovel } };
+  return { day, items, byCrop, buyNeeds, notes, warnings, targets: {}, excluded: [...excluded], supportNeed: {}, plannedVariants, layoutWindows, total: items.length, anchorCount: anchorItems.length, abCount: anchorItems.filter(x => x.mut === MUT_AB).length, stCount: anchorItems.filter(x => x.mut === MUT_ST).length, plainCount: plainItems.length, buyCount: buyNeeds.reduce((a, b) => a + b.qty, 0), lackCount: 0, shovelBacks, shovelReturn, protectedWindows: beforeWindows.map(w => ({ r: w.r, c: w.c, crop: w.crop })), v2: { beforeWindows: beforeCount, protectedCells: [...locked].filter(i => state.board[i].crop).sort((a, b) => a - b), newKingWindows, chainLog: kingLog, producedKing: [...producedKing], planBalance, balance0, avgVar, allowedShovel: allowShovel, allowedBuy: allowBuy, virtualBuys: { ...virtualBuys } } };
 }
 function allCropsIndex(c) { return ALL_CROPS.indexOf(c); }
 
