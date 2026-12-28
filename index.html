@@ -136,15 +136,24 @@ table, th, td { font-variant-numeric: tabular-nums; }
 .daypill b { color: var(--ink); font-size: 17px; line-height: 1; }
 .daypill .date { margin-left: 4px; font-size: 11px; color: var(--muted); }
 
-.tabs {
+.navrow {
   max-width: 1280px;
-  height: 40px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
   border-top: 1px solid rgba(227, 218, 200, .62);
+}
+.tabs {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -166,6 +175,19 @@ table, th, td { font-variant-numeric: tabular-nums; }
 }
 .tab:hover { color: var(--ink); }
 .tab.on { color: var(--ink); border-bottom-color: var(--leaf); font-weight: 700; }
+.step-no {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--panel-3);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1;
+}
+.tab.on .step-no { background: var(--leaf); color: #fff; }
 .tab .dot {
   display: inline-grid;
   place-items: center;
@@ -179,6 +201,51 @@ table, th, td { font-variant-numeric: tabular-nums; }
   font-weight: 700;
   line-height: 1;
 }
+.nav-more { position: relative; display: flex; align-items: stretch; flex: none; }
+.nav-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: -1px;
+  padding: 0 10px;
+  border-bottom: 2.5px solid transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more > summary::after { content: "▾"; font-size: 10px; opacity: .7; }
+.nav-more[open] > summary { color: var(--ink); border-bottom-color: var(--line-2); }
+.nav-more.active > summary { color: var(--ink); border-bottom-color: var(--leaf); font-weight: 650; }
+.nav-more-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 70;
+  width: 170px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 16px 36px rgba(45, 32, 15, .16);
+}
+.nav-more-menu button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: left;
+}
+.nav-more-menu button:hover { background: var(--panel-2); }
+.nav-more-menu button.on { color: var(--leaf-2); background: var(--leaf-soft); font-weight: 650; }
 
 main { max-width: 1280px; margin: 0 auto; padding: 14px 24px 34px; }
 .view { display: none; animation: viewIn .16s ease; }
@@ -457,6 +524,17 @@ input[type=number]::-webkit-inner-spin-button { opacity: .45; }
 .check-row input { width: 15px; height: 15px; accent-color: var(--leaf); }
 .action-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
 .control-tip { margin-top: 10px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.flow-next {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px dashed var(--line);
+}
+.flow-next-label { color: var(--muted); font-size: 11.5px; font-weight: 650; letter-spacing: .05em; }
+.flow-next-hint { color: var(--muted); font-size: 12px; }
 
 .seg {
   display: inline-flex;
@@ -989,6 +1067,25 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
 .settings-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
 .settings-copy { max-width: 760px; margin-bottom: 10px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
 .legacy-note { margin-top: 10px; }
+.fold-card { padding: 0; overflow: hidden; }
+.fold-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.fold-card > summary::-webkit-details-marker { display: none; }
+.fold-card > summary::before { content: "▸"; color: var(--muted); font-size: 12px; transition: transform .14s; }
+.fold-card[open] > summary::before { transform: rotate(90deg); }
+.fold-card[open] > summary { border-bottom: 1px solid var(--line); }
+.fold-title { color: var(--ink); font-size: 14px; font-weight: 700; }
+.fold-desc { color: var(--muted); font-size: 12px; }
+.fold-body { padding: 14px 16px 16px; }
+.fold-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 9px; font-size: 13px; font-weight: 700; }
+.fold-panel { min-width: 0; padding: 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
 
 /* 自动存档 */
 .autosave-box {
@@ -1364,7 +1461,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
 
 @media (max-width: 960px) {
   .top-in { padding: 0 16px; }
-  .tabs { padding: 0 16px; }
+  .navrow { padding: 0 16px; }
   main { padding: 12px 16px 30px; }
   .workbench, .workbench.wide-rail, .grid2, .grid2.even { grid-template-columns: 1fr; }
   .prob-grid { grid-template-columns: 1fr; }
@@ -1411,6 +1508,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
   .cell .ghostbadge, .cell .selno { min-width: 11px; width: 11px; height: 11px; font-size: 7px; }
   .cell > .fertmark { width: 11px; height: 11px; font-size: 7px; left: 1px; bottom: 1px; }
   .cell .sowtick { width: 12px; height: 12px; font-size: 8px; }
+  .rule-edit-row { grid-template-columns: 1fr !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1432,24 +1530,31 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
       <button class="btn" id="btnEndDay" data-act="end-day">结束今天 →</button>
     </div>
   </div>
-  <nav class="tabs" id="tabs">
-    <button class="tab on" data-tab="today">今日规划</button>
-    <button class="tab" data-tab="warehouse">仓库</button>
-    <button class="tab" data-tab="sow">种植标注</button>
-    <button class="tab" data-tab="fert">施肥记录</button>
-    <button class="tab" data-tab="mark">成熟标注 <span class="dot hidden" id="markDot">0</span></button>
-    <button class="tab" data-tab="stats">概率统计</button>
-    <button class="tab" data-tab="history">每日历史</button>
-    <button class="tab" data-tab="rules">规则</button>
-  </nav>
+  <div class="navrow">
+    <nav class="tabs" id="tabs" aria-label="每日作业顺序">
+      <button class="tab on" data-tab="mark"><span class="step-no">1</span>成熟标注 <span class="dot hidden" id="markDot">0</span></button>
+      <button class="tab" data-tab="warehouse"><span class="step-no">2</span>仓库</button>
+      <button class="tab" data-tab="today"><span class="step-no">3</span>今日布局</button>
+      <button class="tab" data-tab="sow"><span class="step-no">4</span>种植标注</button>
+      <button class="tab" data-tab="fert"><span class="step-no">5</span>施肥记录</button>
+    </nav>
+    <details class="nav-more" id="navMore">
+      <summary>更多</summary>
+      <div class="nav-more-menu">
+        <button type="button" data-tab="stats">概率统计</button>
+        <button type="button" data-tab="history">每日历史</button>
+        <button type="button" data-tab="rules">规则与参数</button>
+      </div>
+    </details>
+  </div>
 </header>
 
 <main>
-  <section class="view on" id="view-today"></section>
+  <section class="view" id="view-today"></section>
   <section class="view" id="view-warehouse"></section>
   <section class="view" id="view-sow"></section>
   <section class="view" id="view-fert"></section>
-  <section class="view" id="view-mark"></section>
+  <section class="view on" id="view-mark"></section>
   <section class="view" id="view-stats"></section>
   <section class="view" id="view-history"></section>
   <section class="view" id="view-rules"></section>
@@ -1617,7 +1722,7 @@ function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 let state = null;
 let previewPlan = null;
 const ui = {
-  tab: 'today',
+  tab: 'mark',
   markMode: 'AB',
   selAB: new Set(),
   selST: new Set(),
@@ -2511,7 +2616,7 @@ function finalPlanToast() {
   const bits = [];
   if (p.anchorCount) bits.push(`固定株 ${p.abCount} 丰 + ${p.stCount} 奇`);
   if (p.plainCount) bits.push(`普通株 ${p.plainCount}`);
-  toast(`布局已定：待种 <b>${p.total}</b> 格${bits.length ? '（' + bits.join('，') + '）' : ''}，点「按计划种完」才会扣库存。`, 3800);
+  toast(`布局已定：待种 <b>${p.total}</b> 格${bits.length ? '（' + bits.join('，') + '）' : ''}。去「种植标注」种一个、记一个。`, 3800);
 }
 function generatePlan() {
   previewPlan = computePlan({ allowShovel: true });
@@ -3955,6 +4060,13 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 function legendHTML(items) {
   return `<div class="legend">${items.map(([cls, text]) => `<span><i class="sw ${cls}"></i>${text}</span>`).join('')}</div>`;
 }
+function flowNextHTML({ label, tab = '', act = '', hint = '', primary = false }) {
+  const attr = tab ? `data-tab="${tab}"` : `data-act="${act}"`;
+  return `<div class="flow-next">
+    <span class="flow-next-label">下一步</span>${hint ? `<span class="flow-next-hint">${hint}</span>` : ''}
+    <span class="spacer"></span><button class="btn sm ${primary ? 'primary' : ''}" ${attr}>${label}</button>
+  </div>`;
+}
 function boardCardHTML({ title, tags = '', actions = '', boardId, boardHTML, beforeBoard = '', legend = [], footer = '' }) {
   return `<div class="card board-card">
     <div class="card-h">
@@ -3976,7 +4088,13 @@ function renderHeader() {
   const dateEl = $('#dayDate');
   dateEl.textContent = addDaysISO(state.startDate, state.day - 1);
   dateEl.title = `游戏每天 06:00 换日：第 1 天 = ${state.startDate}，当前第 ${state.day} 天 = ${dateEl.textContent}`;
-  $$('#tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === ui.tab));
+  $$('.navrow [data-tab]').forEach(t => t.classList.toggle('on', t.dataset.tab === ui.tab));
+  const moreTabs = ['stats', 'history', 'rules'];
+  const navMore = $('#navMore');
+  if (navMore) {
+    navMore.classList.toggle('active', moreTabs.includes(ui.tab));
+    if (!moreTabs.includes(ui.tab)) navMore.open = false;
+  }
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + ui.tab));
   const ripe = getRipeHarvestable().length;
   const dot = $('#markDot');
@@ -4087,8 +4205,8 @@ function renderToday() {
   if (ripe.length) todo.push(`<div class="note ok"><b>今天有 ${ripe.length} 株成熟可收。</b><br>标出实际发生变异的植株，其余按普通收获。<div><button class="btn sm primary" data-tab="mark">去标注 / 收获 →</button></div></div>`);
   if (activePlan && !planPending) {
     const leftNow = activePlan.items.filter(it => !state.board[it.idx].crop).length;
-    todo.push(`<div class="note info"><b>今日布局已就绪</b><br>计划补种 ${activePlan.total} 格${leftNow < activePlan.total ? `，还剩 ${leftNow} 格` : ''}。可逐格记账，也可一次按计划种完。<div><button class="btn sm primary" data-tab="sow">去种植标注 →</button></div></div>`);
-  } else if (plantedToday) todo.push('<div class="note ok"><b>今天的布局已经执行完了。</b><br>之后每天查看成熟株并按时结算。</div>');
+    todo.push(`<div class="note info"><b>今日布局已就绪</b><br>计划补种 ${activePlan.total} 格${leftNow < activePlan.total ? `，还剩 ${leftNow} 格` : ''}。去「种植标注」逐格点种，点苗会先问第几茬。<div><button class="btn sm primary" data-tab="sow">去逐格种植 →</button></div></div>`);
+  } else if (plantedToday) todo.push('<div class="note ok"><b>今天的种植已经完成。</b><br>下一步去施肥，完成后可结束今天。</div>');
   else if (!activePlan && !planPending) todo.push('<div class="note"><b>还没生成今天的布局。</b><br>点「生成今日布局」开始；需要采购时会先询问。</div>');
   if ((state.noBuy || []).length) todo.push(`<div class="note warn"><b>今日已排除：</b>${state.noBuy.map(n => `<span class="pill err">${esc(n)}</span>`).join(' ')}</div>`);
   if ((state.todayBuys || []).length) todo.push(`<div class="note ok"><b>今日已买：</b>${state.todayBuys.map(b => `<span class="pill ok">${esc(b.crop)}种子 +${b.qty}</span>`).join(' ')}</div>`);
@@ -4097,7 +4215,7 @@ function renderToday() {
   const planState = activePlan ? (shovelPendingUI ? '铲回待确认' : planPending ? '采购待确认' : '可执行') : plantedToday ? '今日已种完' : '未生成';
   const planTagClass = activePlan && !planPending || plantedToday ? 'green' : activePlan ? 'gold' : '';
   const board = boardCardHTML({
-    title: '今日地块',
+    title: '今日布局',
     tags: `<span class="tag">${state.rows} × ${state.cols}</span><span class="tag ${planTagClass}">${planState}</span>`,
     actions: `<button class="btn sm ghost" data-act="clear-preview" ${activePlan ? '' : 'disabled'}>清除布局预览</button><button class="btn sm primary" data-act="generate">生成今日布局</button>`,
     boardId: 'boardToday',
@@ -4143,7 +4261,7 @@ function renderToday() {
 }
 
 function renderPlanDetail(p, plantedToday) {
-  if (!p && plantedToday) return `<div class="note ok" style="margin-top:0"><b>第 ${state.day} 天已按计划种完。</b> 布局预览已清空，仓库已按实际种下的数量扣减。下次生成布局只针对新的空位。</div>`;
+  if (!p && plantedToday) return `<div class="note ok" style="margin-top:0"><b>第 ${state.day} 天已种下并标注。</b> 布局预览已清空，仓库已按实际种下的数量扣减。</div>`;
   if (!p) return '<div class="empty-state">还没有生成今天的布局。</div>';
   const by = p.byCrop || {};
   const entries = ALL_CROPS.filter(n => by[n]);
@@ -4177,7 +4295,8 @@ function renderPlanDetail(p, plantedToday) {
       <span><b>供种顺序</b>快苗 → 慢苗 → 种子${p.buyCount ? ` · 待购买 ${p.buyCount} 颗` : ' · 现有库存已覆盖'}</span>
     </div>
     ${ex}${warnings}
-    ${notes ? `<details class="plan-more"><summary>规划说明</summary>${notes}</details>` : ''}`;
+    ${notes ? `<details class="plan-more"><summary>规划说明</summary>${notes}</details>` : ''}
+    ${(!p.buyNeeds.length && !(p.shovelBacks && p.shovelBacks.length)) ? `<details class="more-note"><summary>备用：一次按计划种完</summary><div class="note">会一次扣库存并种下全部格子，不写逐格种植流水。日常请用「去逐格种植」。</div><div class="action-row"><button class="btn sm" data-act="apply-plan">按计划种完</button></div></details>` : ''}`;
 }
 
 function renderPlanBar() {
@@ -4187,11 +4306,11 @@ function renderPlanBar() {
   if (!p) {
     if (state.plantedDay === state.day) {
       bar.className = 'planbar';
-      bar.innerHTML = `<span class="pt">第 ${state.day} 天已按计划种完</span><span class="pd">库存已按实际种下扣减，下次只规划新空位。</span>${buys}`;
+      bar.innerHTML = `<span class="pt">第 ${state.day} 天已种下并标注</span><span class="pd">库存已按实际种下扣减。</span><span class="spacer"></span><button class="btn sm" data-tab="fert">去施肥 →</button>${buys}`;
       return;
     }
     bar.className = 'planbar none';
-    bar.innerHTML = `<span class="pt">还没生成布局</span><span class="pd">生成后如需采购会先询问。</span>${buys}`;
+    bar.innerHTML = `<span class="pt">还没生成布局</span><span class="pd">点右上「生成今日布局」开始。</span>${buys}`;
     return;
   }
   const shovelPending = !!(p.shovelBacks && p.shovelBacks.length), pending = p.buyNeeds.length > 0 || shovelPending;
@@ -4223,7 +4342,7 @@ function renderPlanBar() {
     <span class="spacer"></span>
     ${pending
       ? `<button class="btn sm primary" data-act="${shovelPending ? 'reopen-shovel' : 'reopen-buy'}">${shovelPending ? '查看并确认铲回' : '继续确认采购'}</button>`
-    : `<button class="btn sm primary" data-act="apply-plan">✓ 按计划种完</button><button class="btn sm ghost" data-act="generate">重新生成</button>`}
+    : `<button class="btn sm primary" data-tab="sow">去逐格种植 →</button><button class="btn sm ghost" data-act="generate">重新生成</button>`}
     ${buys}`;
 }
 
@@ -4263,14 +4382,12 @@ function renderWarehouse() {
     </tr>`;
   }).join('');
 
-  const legacyInvNote = state.legacy ? `<div class="note info legacy-note"><b>旧版库存已合入。</b>旧记录与历史均已保留，缺少的旧字段从 0 起记。</div>` : '';
-
   $('#view-warehouse').innerHTML = `
     <div class="stack">
       <div class="card">
         <div class="card-h warehouse-head">
-          <h3>仓库</h3><span class="tag">${state.crops.length} 种作物</span><span class="spacer"></span>
-          <button class="btn sm ghost" data-act="export" title="把当前完整存档下载为 JSON 文件">导出存档</button>
+          <h3>库存</h3><span class="tag">${state.crops.length} 种作物</span><span class="spacer"></span><span class="tag">修改即保存</span>
+          <button class="btn sm primary" data-tab="today">去今日布局 →</button>
         </div>
         <div class="total-strip">
           <div class="total-box"><div class="lb">种子合计</div><div class="val">${t.seed}</div></div>
@@ -4279,68 +4396,57 @@ function renderWarehouse() {
           <div class="total-box st"><div class="lb">奇异变异株</div><div class="val">${t.st}</div></div>
           <div class="total-box king"><div class="lb">果王变异株</div><div class="val">${t.king}</div></div>
         </div>
-        <div class="section-title">库存 · 直接改数字增减</div>
+        <div class="section-title">直接改数字</div>
         <div class="table-wrap"><table>
           <thead><tr><th>作物</th><th>种子</th><th>幼苗（次日熟 / 两日熟）</th><th>丰硕变异株</th><th>奇异变异株</th><th>果王变异株</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
-        <div class="warehouse-tools">
-          <button class="btn sm" data-act="shovel-all" title="普通株按距成熟天数转为快/慢苗，丰/奇固定株回对应库存；已成熟可收的普通株请先结算。操作前会确认，历史不会删除。">全田铲起并入库…</button>
-          <span class="control-tip" style="margin:0">只计仓库空余库存；修改后未执行的布局预览会作废。</span>
-        </div>
-        ${legacyInvNote}
       </div>
 
-      <div class="card">
-        <div class="card-h"><h3>入库 / 出库</h3><span class="tag">正数入库 · 负数出库</span></div>
-        <div class="quick-add">
-          <div class="field"><label for="quickCrop">作物</label><select id="quickCrop">${state.crops.map(d => `<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('')}</select></div>
-          <div class="field"><label for="quickKind">类型</label><select id="quickKind">
-            <option value="seed">种子</option><option value="fast">幼苗 · 次日熟</option><option value="slow">幼苗 · 两日熟</option>
-            <option value="ab">丰硕变异株</option><option value="st">奇异变异株</option><option value="king">果王变异株</option>
-          </select></div>
-          <div class="field"><label for="quickQty">数量</label><input id="quickQty" type="number" step="1" value="1"></div>
-          <button class="btn primary" data-act="quick-add">记一笔</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h3>熟制与作物</h3><span class="tag">首熟 / 再熟间隔 / 总茬数</span></div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>作物</th><th>首熟天数</th><th>再熟间隔</th><th>总茬数</th><th>操作</th></tr></thead>
-          <tbody>${traitRows}</tbody>
-        </table></div>
-        <div class="sep"></div>
-        <div class="section-title">添加新作物</div>
-        <div class="quick-add">
-          <div class="field"><label for="addCropName">作物名称</label><input class="inp name" id="addCropName" maxlength="8" placeholder="例如：南瓜"></div>
-          <div class="field"><label for="addCropDays">首熟天数</label><input id="addCropDays" type="number" min="1" max="99" value="2"></div>
-          <div class="field"><label for="addCropRegrow">再熟间隔</label><input id="addCropRegrow" type="number" min="1" max="99" value="2"></div>
-          <div class="field"><label for="addCropCycles">总茬数</label><input id="addCropCycles" type="number" min="1" max="99" value="3"></div>
-          <button class="btn primary" data-act="add-crop">＋ 添加作物</button>
-        </div>
-      </div>
-
-      <div class="grid2 even">
-        <div class="card">
-          <div class="card-h"><h3>田地尺寸</h3><span class="tag green">${state.rows} × ${state.cols} = ${state.rows * state.cols} 格</span></div>
-          <div class="settings-copy">调整尺寸会保留原位坐标；若缩小会裁掉在田作物，操作会被拒绝。</div>
-          <div class="settings-row">
-            <div class="field"><label for="landRows">行数（2~40）</label><input id="landRows" type="number" min="2" max="40" value="${state.rows}"></div>
-            <div class="field"><label for="landCols">列数（3~60）</label><input id="landCols" type="number" min="3" max="60" value="${state.cols}"></div>
-            <button class="btn primary" data-act="resize-land">调整田地尺寸</button>
+      <details class="card fold-card">
+        <summary><span class="fold-title">更多设置</span><span class="fold-desc">熟制 · 作物 · 田地 · 备份</span></summary>
+        <div class="fold-body stack">
+          <div class="fold-section">
+            <div class="fold-heading">熟制与作物</div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>作物</th><th>首熟天数</th><th>再熟间隔</th><th>总茬数</th><th>操作</th></tr></thead>
+              <tbody>${traitRows}</tbody>
+            </table></div>
+            <div class="sep"></div>
+            <div class="section-title">添加新作物</div>
+            <div class="quick-add">
+              <div class="field"><label for="addCropName">作物名称</label><input class="inp name" id="addCropName" maxlength="8" placeholder="例如：南瓜"></div>
+              <div class="field"><label for="addCropDays">首熟天数</label><input id="addCropDays" type="number" min="1" max="99" value="2"></div>
+              <div class="field"><label for="addCropRegrow">再熟间隔</label><input id="addCropRegrow" type="number" min="1" max="99" value="2"></div>
+              <div class="field"><label for="addCropCycles">总茬数</label><input id="addCropCycles" type="number" min="1" max="99" value="3"></div>
+              <button class="btn primary" data-act="add-crop">＋ 添加作物</button>
+            </div>
+          </div>
+          <div class="grid2 even">
+            <div class="fold-panel">
+              <div class="fold-heading">田地尺寸 <span class="tag green">${state.rows} × ${state.cols} = ${state.rows * state.cols} 格</span></div>
+              <div class="settings-copy">保留原位坐标；若缩小会裁掉在田作物，操作会被拒绝。</div>
+              <div class="settings-row">
+                <div class="field"><label for="landRows">行数（2~40）</label><input id="landRows" type="number" min="2" max="40" value="${state.rows}"></div>
+                <div class="field"><label for="landCols">列数（3~60）</label><input id="landCols" type="number" min="3" max="60" value="${state.cols}"></div>
+                <button class="btn primary" data-act="resize-land">调整田地尺寸</button>
+              </div>
+              <div class="action-row">
+                <button class="btn sm ghost" data-act="shovel-all" title="普通株按距成熟天数转为快/慢苗，丰/奇固定株回对应库存；已成熟可收的普通株请先结算。操作前会确认，历史不会删除。">全田铲起并入库…</button>
+              </div>
+            </div>
+            <div class="fold-panel">
+              <div class="fold-heading">存档与备份 <span class="tag">${fmtClock(state.savedAt)} 已保存</span></div>
+              <div id="autoSavePanel">${autoSavePanelHTML()}</div>
+              <div class="action-row">
+                <button class="btn" data-act="export">导出完整存档</button>
+                <button class="btn ghost" data-act="import-open" title="含仓库、田地、熟制、规则、肥料、变异明细与异常证据；旧版 JSON 会自动迁移。">从 JSON 恢复…</button>
+              </div>
+              ${state.legacy ? `<div class="note info">${state.legacy.fromVersion === 1 ? `旧版记录已于 ${esc(fmtClock(state.legacy.migratedAt))} 合入，历史均保留。` : '旧存档线索已保留。'}</div>` : ''}
+            </div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-h"><h3>存档与备份</h3><span class="tag">${fmtClock(state.savedAt)} 已保存在本机</span></div>
-          <div id="autoSavePanel">${autoSavePanelHTML()}</div>
-          <div class="action-row">
-            <button class="btn" data-act="export">导出完整存档</button>
-            <button class="btn ghost" data-act="import-open" title="导出文件包含仓库、田地、熟制、规则、肥料记录、变异明细与异常证据；旧版 JSON 会自动迁移。">从 JSON 恢复…</button>
-          </div>
-          ${state.legacy ? `<div class="note small">数据来源：${state.legacy.fromVersion === 1 ? `已从旧版迁移（${esc(fmtClock(state.legacy.migratedAt))}），历史记录均保留。` : '旧存档线索已保留。'}</div>` : ''}
-        </div>
-      </div>
+      </details>
     </div>`;
 }
 
@@ -4443,6 +4549,7 @@ function renderMark() {
           </div>
           <button class="btn primary lg" data-act="mark-submit" ${disabled ? 'disabled' : ''} title="标为丰/奇的成熟株入库并清空；果王组四格清空；未标记的成熟株按普通收获。">提交标注与收获结算</button>
           <div class="control-tip">${tip}</div>
+          ${flowNextHTML({ label: '更新库存 →', tab: 'warehouse' })}
         </div>
       </aside>
     </div>`;
@@ -4718,6 +4825,7 @@ function _commitHarvest(payload, conflicts) {
   ui.pendingPayload = null; ui.pendingConflicts = null;
   invalidatePreview();
   if (isV2Rules(R)) { try { v2RefitModel(state); } catch (e) { console.warn('每日参数重估失败', e); } }
+  if (ui.tab === 'mark') ui.tab = 'warehouse';
   saveState(); renderAll();
   const parts = [];
   if (before.normal) parts.push(`普通收获 ${before.normal} 株`);
@@ -4781,7 +4889,7 @@ function renderCellEmpty(cell) {
   } else if (ALL_CROPS.length) pc = state.crops.some(d => d.name === (state.today_default_crop || '')) ? state.today_default_crop : state.crops[0].name;
   $('#cellTitle').innerHTML = `第 ${cell.r + 1} 行 ${cell.c + 1} 列 · 空地`;
   $('#cellBody').innerHTML = `
-    ${pv ? `<div class="note info" style="margin-top:0;margin-bottom:10px"><b>系统推荐：</b>${esc(pv.crop)} · ${purposeLabel(pv)} · ${pv.form === '苗' ? (pv.fast ? '快苗' : '慢苗') : pv.mut ? pv.mut + '株' : '种子'}。你可以照此手动种；也可以生成布局后点「按计划种完」自动种。</div>` : ''}
+    ${pv ? `<div class="note info" style="margin-top:0;margin-bottom:10px"><b>今日计划：</b>${esc(pv.crop)} · ${purposeLabel(pv)} · ${pv.form === '苗' ? (pv.fast ? '快苗' : '慢苗') : pv.mut ? pv.mut + '株' : '种子'}。去「种植标注」逐格点种即可实时记账。</div>` : ''}
     <div class="form-grid">
       <div class="field"><label for="ceCrop">作物</label><select id="ceCrop">${state.crops.map(d => `<option value="${esc(d.name)}" ${d.name === pc ? 'selected' : ''}>${esc(d.name)}（首熟${d.days}天/${d.cycles}茬）</option>`).join('')}</select></div>
       <div class="field"><label for="ceType">种下什么</label><select id="ceType">
@@ -4937,13 +5045,16 @@ function renderFertilizer() {
               ${undoCard}
             </div>
             <div class="control-tip">一株只能施一种肥，且不可替换；肥效到成熟时结束。速生只对未成熟且非明日熟的作物有效。</div>
+            ${flowNextHTML({ label: '结束今天 →', act: 'end-day', hint: '施肥完成后' })}
           </div>
         </aside>
       </div>
-      <div class="card">
-        <div class="card-h"><h3>施肥流水</h3><span class="tag">${log.length} 条</span></div>
-        ${histRows ? `<div class="table-wrap scroll-y"><table><thead><tr><th>施用日</th><th>肥料</th><th>作物</th><th>位置</th><th class="num">茬</th><th>成熟日变化</th><th>状态</th></tr></thead><tbody>${histRows}</tbody></table></div>` : '<div class="empty-state">还没有施肥记录。在右侧选择肥料后点击地块即可记录。</div>'}
-      </div>
+      <details class="card fold-card">
+        <summary><span class="fold-title">施肥流水</span><span class="fold-desc">${log.length} 条</span></summary>
+        <div class="fold-body">
+          ${histRows ? `<div class="table-wrap scroll-y"><table><thead><tr><th>施用日</th><th>肥料</th><th>作物</th><th>位置</th><th class="num">茬</th><th>成熟日变化</th><th>状态</th></tr></thead><tbody>${histRows}</tbody></table></div>` : '<div class="empty-state">还没有施肥记录。</div>'}
+        </div>
+      </details>
     </div>`;
 }
 
@@ -4998,7 +5109,7 @@ function sowCellHTML(cell, idx) {
       const tag = it.mut ? it.mut + '固定株' : it.form === '苗' ? (it.fast ? '快苗' : '慢苗') + '·待问茬' : '种子';
       return `<div class="cell ghost ghost-${it.purpose === 'king-anchor' ? 'anchor' : it.purpose === 'king-plain' ? 'kingplain' : 'stripe'} sow-cell" style="--c:${colorOf(pc)};background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.18)),${colorOf(pc)}" data-sow-cell="${idx}" title="${esc(`计划格 · ${pos} · ${pc} · ${tag}。按计划模式点击＝照此实际种下并实时扣库存记账。`)}"><span class="ghostbadge">计</span><div class="cn">${esc(pc)}</div><div class="cm">${esc(tag)}</div></div>`;
     }
-    return `<div class="cell empty sow-cell" data-sow-cell="${idx}" title="${esc(`空地 · ${pos} · 手动指定模式下点击可记录种下`)}"><div class="cn">空</div></div>`;
+    return `<div class="cell empty sow-cell" data-sow-cell="${idx}" title="${esc(`空地 · ${pos} · 点击按所选种源记账`)}"><div class="cn">空</div></div>`;
   }
   const st = cellStatus(cell), held = isHeld(cell), info = CROP_INFO[cell.crop];
   const cls = ['cell', 'sow-cell'];
@@ -5031,10 +5142,12 @@ function renderSowing() {
   const typeBtns = SOW_TYPE_IDS.map(k => { const m = SOW_TYPES[k], n = invOf(ui.sowCrop)[k] || 0; return `<button class="sow-type-btn ${ui.sowType === k ? 'on' : ''} ${n ? '' : 'empty'}" data-act="sow-type" data-type="${k}"><span class="sowtypeic" style="background:${m.color}">${m.short}</span><span><b>${esc(m.label)}</b><small>库存 ${n}</small></span></button>`; }).join('');
   const lastUndo = log.find(e => !e.voidedAt);
   const progressHTML = ready
-    ? `<div class="sow-progress"><div class="sp-h"><b>${done}/${planned.length}</b> 已实际种下并标注</div><div class="sp-bar"><i style="width:${planned.length ? (done / planned.length * 100).toFixed(1) : 0}%"></i></div><div class="sp-note">剩余 ${remain.length} 格。点棋盘上「计」虚影即可按计划记账，全部完成后自动清除计划。</div></div>`
+    ? `<div class="sow-progress"><div class="sp-h"><b>${done}/${planned.length}</b> 已种下并记账</div><div class="sp-bar"><i style="width:${planned.length ? (done / planned.length * 100).toFixed(1) : 0}%"></i></div><div class="sp-note">还剩 ${remain.length} 格。点棋盘上的「计」格种一个、记一个；点到苗会先问第几茬。</div></div>`
     : active
-      ? '<div class="note warn">今日布局还有采购或铲回未确认，暂不能按计划格标注；可先回今日规划确认，或切「手动指定」。</div>'
-      : '<div class="note">当前没有已确认的今日布局。先到今日规划生成并确认，或切「手动指定」逐格记录。</div>';
+      ? '<div class="note warn"><b>今日布局还没确认完。</b>先回「今日布局」确认铲回 / 采购，再来逐格种植。<div><button class="btn sm primary" data-tab="today">去确认布局 →</button></div></div>'
+      : state.plantedDay === state.day
+        ? '<div class="note ok"><b>今天的种植已经完成。</b>有误点可在下方流水撤销最近一条。</div>'
+        : '<div class="note"><b>还没有今日布局。</b>先到「今日布局」生成并确认铲回、采购。<div><button class="btn sm primary" data-tab="today">去今日布局 →</button></div></div>';
   const occupied = state.board.filter(c => c.crop).length;
   const heldNow = state.board.filter(c => isHeld(c)).length;
   const board = boardCardHTML({
@@ -5044,38 +5157,44 @@ function renderSowing() {
     boardHTML,
     legend: [['green', '今日已标'], ['dash', '计划待种'], ['held', '固定株'], ['gold', '可收']]
   });
+  const nextHTML = state.plantedDay === state.day ? flowNextHTML({ label: '去施肥 →', tab: 'fert', hint: '今天都种完了' }) : '';
+  const planCard = `<div class="card rail-card control-card">
+    <div class="card-h"><h3>逐格种植</h3><span class="tag ${ready ? 'green' : ''}">${ready ? '按今日计划' : active ? '布局待确认' : state.plantedDay === state.day ? '今日已完成' : '暂无计划'}</span></div>
+    ${progressHTML}
+    ${nextHTML}
+  </div>`;
+  const manualFold = `<details class="card fold-card">
+    <summary><span class="fold-title">手动补记</span><span class="fold-desc">计划外种植</span></summary>
+    <div class="fold-body">
+      <div class="control-tip" style="margin-top:0">不在今日计划内的种植，可切换后自行选择作物和种源。手动记账会清除当前布局预览。</div>
+      <div class="action-row"><button class="btn sm" data-act="sow-mode" data-mode="manual">切换到手动指定</button></div>
+    </div>
+  </details>`;
+  const manualCard = `<div class="card rail-card control-card">
+    <div class="card-h"><h3>手动补记</h3><span class="tag gold">手动指定</span><span class="spacer"></span><button class="btn sm ghost" data-act="sow-mode" data-mode="plan">返回逐格种植</button></div>
+    ${active && ready ? '<div class="note warn">当前有可执行的今日布局；手动记一笔会清除整份布局预览。</div>' : ''}
+    <div class="sow-section-label">选择作物</div>
+    <div class="sow-crops">${cropBtns}</div>
+    <div class="sow-section-label">种下什么 <b>${esc(ui.sowCrop || '')}</b></div>
+    <div class="sow-types">${typeBtns}</div>
+    <div class="control-tip">选好作物和种源后点空格。幼苗会先问第几茬，确认后才扣库存。</div>
+    ${nextHTML}
+  </div>`;
   $('#view-sow').innerHTML = `
     <div class="stack">
       <div class="workbench wide-rail">
         ${board}
         <aside class="rail">
-          <div class="card rail-card control-card">
-            <div class="card-h"><h3>标注模式</h3></div>
-            <div class="seg block">
-              <button data-act="sow-mode" data-mode="plan" class="${mode === 'plan' ? 'on' : ''}">按今日计划格</button>
-              <button data-act="sow-mode" data-mode="manual" class="${mode === 'manual' ? 'on' : ''}">手动指定</button>
-            </div>
-            ${progressHTML}
-          </div>
-          <div class="card rail-card control-card">
-            <div class="card-h"><h3>选择种源</h3><span class="tag ${mode === 'manual' ? 'green' : ''}">${mode === 'manual' ? '手动模式' : '按计划自动匹配'}</span></div>
-            <div class="sow-section-label">1 · 作物</div>
-            <div class="sow-crops">${cropBtns}</div>
-            <div class="sow-section-label">2 · 种下什么 <b>${esc(ui.sowCrop || '')}</b></div>
-            <div class="sow-types">${typeBtns}</div>
-            <div class="control-tip">${mode === 'manual'
-              ? '选好作物和种源后点空地记账。幼苗会先问第几茬，确认后才扣库存。'
-              : '直接点左侧「计」计划格，按计划作物与种源记账。幼苗会先问第几茬，确认后才扣库存。'}</div>
-          </div>
+          ${mode === 'manual' ? manualCard : `${planCard}${manualFold}`}
         </aside>
       </div>
-      <div class="card">
-        <div class="card-h">
-          <h3>种植流水</h3><span class="tag">${(state.plantLog || []).length} 条</span><span class="spacer"></span>
-          <button class="btn sm ghost" data-act="sow-undo" ${lastUndo ? '' : 'disabled'} title="仅撤销最近一条未撤销的种植标注，恢复对应库存">撤销上一条</button>
+      <details class="card fold-card">
+        <summary><span class="fold-title">种植流水</span><span class="fold-desc">${log.length} 条 · 撤销误点</span></summary>
+        <div class="fold-body">
+          <div class="action-row" style="margin-top:0;margin-bottom:10px"><button class="btn sm" data-act="sow-undo" ${lastUndo ? '' : 'disabled'} title="仅撤销最近一条未撤销的种植标注，恢复对应库存">撤销上一条</button></div>
+          ${rows ? `<div class="table-wrap scroll-y"><table><thead><tr><th>种植日 / 时间</th><th>作物</th><th>种下什么</th><th>茬次</th><th>位置</th><th>预计成熟</th><th>来源</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">还没有种植标注。</div>'}
         </div>
-        ${rows ? `<div class="table-wrap scroll-y"><table><thead><tr><th>种植日 / 时间</th><th>作物</th><th>种下什么</th><th>茬次</th><th>位置</th><th>预计成熟</th><th>来源</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty-state">还没有种植标注。确认今日规划后，点「计」虚影格即可开始逐格记账。</div>'}
-      </div>
+      </details>
     </div>`;
 }
 function sowCommit(idx, crop, type, cycle, opts = {}) {
@@ -5097,7 +5216,8 @@ function sowCommit(idx, crop, type, cycle, opts = {}) {
   if (opts.planned) {
     if (!state.board.some((c, i) => !c.crop && ui.previewMap && ui.previewMap.has(i))) { invalidatePreview(); planCleared = true; }
   } else if (previewPlan) { invalidatePreview(); planCleared = true; }
-  saveState(); renderAll(); return { ok: true, entry, planCleared, planRemaining: sowPlanActive() ? previewPlan.items.filter(it => !state.board[it.idx].crop).length : 0 };
+  if (opts.planned && planCleared && ui.tab === 'sow') ui.tab = 'fert';
+  saveState(); renderAll(); return { ok: true, entry, planCleared, planRemaining: sowPlanActive() ? previewPlan.items.filter(item => !state.board[item.idx].crop).length : 0 };
 }
 function onSowCellClick(idx) {
   sowEnsureUi(); const cell = state.board[idx]; if (!cell) return null;
@@ -5115,7 +5235,7 @@ function onSowCellClick(idx) {
   }
   const r = sowCommit(idx, crop, type, 1, { planned });
   if (!r.ok) { toast(sowErrorText(r), 3600); return r; }
-  const e = r.entry; toast(`已标注：第${e.r + 1}行第${e.c + 1}列 种下 <b>${esc(e.crop)} · ${esc(SOW_TYPES[e.type].label)}</b>；仓库 −1，预计第 ${e.due} 天成熟。${e.planned ? (r.planCleared ? '今日计划已全部完成并清除。' : `按计划还剩 ${r.planRemaining} 格待种。`) : (r.planCleared ? '原计划预览已清除。' : '')}`, 3800);
+  const e = r.entry; toast(`已标注：第${e.r + 1}行第${e.c + 1}列 种下 <b>${esc(e.crop)} · ${esc(SOW_TYPES[e.type].label)}</b>；仓库 −1，预计第 ${e.due} 天成熟。${e.planned ? (r.planCleared ? '今日计划已全部完成，已切到施肥。' : `按计划还剩 ${r.planRemaining} 格待种。`) : (r.planCleared ? '原计划预览已清除。' : '')}`, 3800);
   return r;
 }
 function sowErrorText(r) {
@@ -5137,7 +5257,7 @@ function openSowCycleDialog() {
   $('#sowCycleStep').textContent = `第${state.day}天 · ${p.planned ? '按今日计划格' : '手动指定'} · 库存${stock}株`;
   $('#sowCycleBody').innerHTML = `<div class="purchase-box"><div class="purchase-q">你正在标注：<b>${esc(p.crop)} · ${esc(meta.label)}</b>，位置第 ${state.board[p.idx].r + 1} 行第 ${state.board[p.idx].c + 1} 列。</div><div class="tiny muted" style="margin-top:5px">${esc(p.crop)} 共 ${info.cycles} 茬 · 首熟 ${info.days} 天 · 再熟 ${info.regrowDays} 天。请选择这株苗现在属于第几茬；选完才会扣库存并写入成熟日。</div></div>
     <div class="sow-cycle-opts">${opts}</div>
-    <div class="note" style="margin-top:9px"><b>为什么问茬次：</b>第1茬的苗才按“快苗次日熟／慢苗按首熟”；第2茬起是按该作物再熟间隔从今天起长，不能套用首茬幼苗的成熟日。选错可在种植流水撤销最近一条重标，或今天规划里点该格改当前茬/起点。</div>`;
+    <div class="note" style="margin-top:9px"><b>茬次会影响成熟日：</b>第 1 茬按幼苗首熟，第 2 茬起按再熟间隔。选错可在下方种植流水撤销最近一条重标。</div>`;
   $('#sowCycleFoot').innerHTML = `<button class="btn ghost" data-act="sow-cycle-cancel">取消，不记录</button>`;
   $('#maskSowCycle').classList.add('on');
 }
@@ -5146,7 +5266,7 @@ function confirmSowCycle(k) {
   const p = ui.sowPending; if (!p) { closeMask('#maskSowCycle'); return null; }
   const r = sowCommit(p.idx, p.crop, p.type, Number(k), { planned: p.planned }); ui.sowPending = null; closeMask('#maskSowCycle');
   if (!r.ok) { toast(sowErrorText(r), 3600); return r; }
-  const e = r.entry; toast(`已标注：第${e.r + 1}行第${e.c + 1}列 种下 <b>${esc(e.crop)} · ${esc(SOW_TYPES[e.type].label)} · 第${e.cycle}茬</b>；仓库 −1，从第${state.day}天起按${e.cycle === 1 ? '首茬熟制' : '再熟间隔'}，预计第 ${e.due} 天成熟。${e.planned ? (r.planCleared ? '今日计划已全部完成并清除。' : `按计划还剩 ${r.planRemaining} 格待种。`) : ''}`, 4200);
+  const e = r.entry; toast(`已标注：第${e.r + 1}行第${e.c + 1}列 种下 <b>${esc(e.crop)} · ${esc(SOW_TYPES[e.type].label)} · 第${e.cycle}茬</b>；仓库 −1，预计第 ${e.due} 天成熟。${e.planned ? (r.planCleared ? '今日计划已全部完成，已切到施肥。' : `按计划还剩 ${r.planRemaining} 格待种。`) : ''}`, 4200);
   return r;
 }
 function undoLastSowing() {
@@ -5693,6 +5813,8 @@ function closeMask(sel) { const m = $(sel); if (m) m.classList.remove('on'); }
 function setTab(tab) {
   if (!['today', 'warehouse', 'mark', 'fert', 'sow', 'stats', 'history', 'rules'].includes(tab)) return;
   ui.tab = tab;
+  const more = typeof document !== 'undefined' && document.getElementById ? document.getElementById('navMore') : null;
+  if (more) more.open = false;
   renderAll();
   try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { /* ignore */ }
 }
@@ -5729,7 +5851,7 @@ function endDay() {
   const newly = getRipeHarvestable();
   const savedNote = savedHistory ? ` 第${savedHistory.day}天终局已存入「每日历史」。` : '';
   if (newly.length) { ui.tab = 'mark'; renderAll(); toast(`进入第 <b>${state.day}</b> 天：有 ${newly.length} 株成熟了，已切到成熟标注页。${savedNote}`, 4000); }
-  else { renderAll(); toast(`进入第 <b>${state.day}</b> 天，今天暂时没有成熟的可收株。${savedNote}`, 3400); }
+  else { ui.tab = 'mark'; renderAll(); toast(`进入第 <b>${state.day}</b> 天，今天暂时没有成熟的可收株。${savedNote}`, 3400); }
   return true;
 }
 
@@ -5745,20 +5867,6 @@ function onInvInput(inp) {
   v[key] = n;
   touchedInventory(); invalidatePreview(); saveState(); renderAll();
   toast(`${esc(crop)} · ${INV_LABEL[key]} → ${n}`, 1500);
-}
-function quickAddFromForm() {
-  const crop = $('#quickCrop') ? $('#quickCrop').value : '';
-  const kind = $('#quickKind') ? $('#quickKind').value : '';
-  if (!CROP_INFO[crop] || !(kind in emptyInv())) return;
-  let qty = Number($('#quickQty').value);
-  if (!Number.isFinite(qty)) qty = 0;
-  qty = Math.trunc(qty);
-  if (!qty) { toast('数量填 0，没有记任何东西。正数入库，负数出库。'); return; }
-  const v = invOf(crop), old = v[kind] || 0;
-  v[kind] = Math.max(0, old + qty);
-  const real = v[kind] - old;
-  touchedInventory(); invalidatePreview(); saveState(); renderAll();
-  toast(`${esc(crop)} · ${INV_LABEL[kind]} ${real >= 0 ? '+' : ''}${real} → 现有 ${v[kind]}`, 2800);
 }
 function onCropField(inp) {
   const name = inp.dataset.cropName, field = inp.dataset.cropField;
@@ -5853,6 +5961,9 @@ function copyAnomalyReport() {
 
 /* ---------------- 事件委托 ---------------- */
 document.addEventListener('click', ev => {
+  const moreBox = ev.target.closest ? ev.target.closest('#navMore') : null;
+  const navMore = typeof document !== 'undefined' && document.getElementById ? document.getElementById('navMore') : null;
+  if (navMore && navMore.open && !moreBox) navMore.open = false;
   const tabEl = ev.target.closest('[data-tab]');
   if (tabEl) { ev.preventDefault(); setTab(tabEl.dataset.tab); return; }
   const todayCell = ev.target.closest('[data-cell-today]');
@@ -5879,7 +5990,6 @@ document.addEventListener('click', ev => {
     case 'buy-cancel': cancelBuy(); break;
     case 'buy-yes': buyYes(); break;
     case 'buy-no': buyNo(); break;
-    case 'quick-add': quickAddFromForm(); break;
     case 'add-crop': addCropFromForm(); break;
     case 'remove-crop': removeCrop(el.dataset.cropName); break;
     case 'resize-land': resizeBoard($('#landRows') ? $('#landRows').value : state.rows, $('#landCols') ? $('#landCols').value : state.cols); break;
@@ -5967,7 +6077,7 @@ function init() {
     harvestDays, nextHarvestDay, isRipe, growDaysOf, cellStatus, condAt, kingLayoutWindows, kingReadyWindows,
     computeStats, inventoryTotals, migrateV1, upgradeV2ToV3, hydrateV3, hydrateState, hydrateV2, saveState, exportArchive, buildAnomalyReport, saveRulesFromForm,
     initialState, rebuildCrops, openCellEditor, closeCellEditor, cellSave, cellShovel, cellRemove, cellPlant,
-    quickAddFromForm, addCropFromForm, removeCrop, onCropField, onInvInput, downloadText,
+    addCropFromForm, removeCrop, onCropField, onInvInput, downloadText,
     FERT, FERT_IDS, applyFertilizer, undoFertilizer, onFertCellClick, expireMatureFertilizers, fertOfCell,
     judgementFertKey, windowFertKey, renderFertilizer, resizeBoard
     , shovelAllSummary, shovelAllToWarehouse, shovelAllFromUI, applyScheduledDataUpdates, HANDOFF_SHOVEL_ID, reshapeEmptyBoard
