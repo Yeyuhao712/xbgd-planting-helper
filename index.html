@@ -255,6 +255,34 @@ main { max-width: 1280px; margin: 0 auto; padding: 14px 24px 34px; }
 .view { display: none; animation: viewIn .16s ease; }
 .view.on { display: block; }
 @keyframes viewIn { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(207, 196, 173, .62);
+  color: var(--muted);
+  font-size: 12px;
+}
+.version-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  background: rgba(255, 253, 248, .82);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.version-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--leaf); flex: none; }
+.version-desc { white-space: nowrap; }
 
 .card {
   min-width: 0;
@@ -1503,6 +1531,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
   .card { padding: 12px; border-radius: 13px; }
   .card-h { gap: 6px; margin-bottom: 10px; }
   .card-h h3 { font-size: 14px; }
+  .app-footer { margin-top: 16px; padding-top: 12px; font-size: 11px; }
   .form-grid { grid-template-columns: 1fr; }
   .cell { border-radius: 7px; }
   .cell .cn { font-size: 10px; }
@@ -1543,7 +1572,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
   <div class="top-in">
     <div class="brand">
       <div class="brand-mark">谷</div>
-      <div class="brand-txt"><b>星布谷地</b><span>变异种植助手 · 2027-01-01</span></div>
+      <div class="brand-txt"><b>星布谷地</b><span>变异种植助手 · 2027-01-01.2</span></div>
     </div>
     <div class="daybox">
       <div class="daypill">第 <b id="dayNum">1</b> 天 <span class="date" id="dayDate"></span></div>
@@ -1565,7 +1594,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
         <button type="button" data-tab="stats">概率统计</button>
         <button type="button" data-tab="history">每日历史</button>
         <button type="button" data-tab="rules">规则与参数</button>
-        <div class="nav-more-version" title="问茬弹窗已按实际种源区分快苗与慢苗">版本 2027-01-01 · 快慢苗区分</div>
+        <div class="nav-more-version" title="问茬弹窗已按实际种源区分快苗与慢苗">版本 2027-01-01.2 · 快慢苗区分</div>
       </div>
     </details>
   </div>
@@ -1580,6 +1609,11 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
   <section class="view" id="view-stats"></section>
   <section class="view" id="view-history"></section>
   <section class="view" id="view-rules"></section>
+  <footer class="app-footer" id="appFooter">
+    <span>星布谷地 · 变异种植助手</span>
+    <span class="version-chip" id="appVersion">版本 2027-01-01.2-cycle-source</span>
+    <span class="version-desc">快苗 / 慢苗问茬区分版</span>
+  </footer>
 </main>
 
 <!-- 幼苗种植标注：询问第几茬 -->
@@ -1643,7 +1677,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const LS_KEY = 'xbgd.plant.v3';
-const BUILD_TAG = '2027-01-01-cycle-source';
+const BUILD_TAG = '2027-01-01.2-cycle-source';
 const LEGACY_V2_KEY = 'xbgd.plant.v2';
 const LEGACY_KEY = 'xbgd.plant.v1';
 const MUT_AB = '丰硕', MUT_ST = '奇异', MUT_KING = '果王';
@@ -4111,6 +4145,8 @@ function renderHeader() {
   const dateEl = $('#dayDate');
   dateEl.textContent = addDaysISO(state.startDate, state.day - 1);
   dateEl.title = `游戏每天 06:00 换日：第 1 天 = ${state.startDate}，当前第 ${state.day} 天 = ${dateEl.textContent}`;
+  const versionEl = $('#appVersion');
+  if (versionEl) versionEl.textContent = `版本 ${BUILD_TAG}`;
   $$('.navrow [data-tab]').forEach(t => t.classList.toggle('on', t.dataset.tab === ui.tab));
   const moreTabs = ['stats', 'history', 'rules'];
   const navMore = $('#navMore');
