@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>星布谷地 · 变异种植助手</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234e773a'/%3E%3Cpath d='M32 9c13 9 18 20 18 32H14c0-12 5-23 18-32z' fill='%23d8ac55'/%3E%3Cpath d='M32 16v38M32 28l-8 5M32 36l8 5' stroke='%23fffdf5' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 <style>
@@ -246,6 +249,7 @@ table, th, td { font-variant-numeric: tabular-nums; }
 }
 .nav-more-menu button:hover { background: var(--panel-2); }
 .nav-more-menu button.on { color: var(--leaf-2); background: var(--leaf-soft); font-weight: 650; }
+.nav-more-version { margin-top: 4px; padding: 7px 10px 3px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10.5px; line-height: 1.5; white-space: nowrap; }
 
 main { max-width: 1280px; margin: 0 auto; padding: 14px 24px 34px; }
 .view { display: none; animation: viewIn .16s ease; }
@@ -628,6 +632,7 @@ input[type=number]::-webkit-inner-spin-button { opacity: .45; }
   line-height: 1;
 }
 .modal-close:hover { background: var(--line); }
+.dialog-version { margin-right: auto; align-self: center; color: var(--muted); font-size: 10.5px; }
 .purchase-box {
   padding: 13px 14px;
   border: 1px solid #ead6ae;
@@ -1538,7 +1543,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
   <div class="top-in">
     <div class="brand">
       <div class="brand-mark">谷</div>
-      <div class="brand-txt"><b>星布谷地</b><span>变异种植助手</span></div>
+      <div class="brand-txt"><b>星布谷地</b><span>变异种植助手 · 2027-01-01</span></div>
     </div>
     <div class="daybox">
       <div class="daypill">第 <b id="dayNum">1</b> 天 <span class="date" id="dayDate"></span></div>
@@ -1560,6 +1565,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
         <button type="button" data-tab="stats">概率统计</button>
         <button type="button" data-tab="history">每日历史</button>
         <button type="button" data-tab="rules">规则与参数</button>
+        <div class="nav-more-version" title="问茬弹窗已按实际种源区分快苗与慢苗">版本 2027-01-01 · 快慢苗区分</div>
       </div>
     </details>
   </div>
@@ -1637,6 +1643,7 @@ mark { padding: 0 2px; border-radius: 3px; background: #fff0bf; color: inherit; 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const LS_KEY = 'xbgd.plant.v3';
+const BUILD_TAG = '2027-01-01-cycle-source';
 const LEGACY_V2_KEY = 'xbgd.plant.v2';
 const LEGACY_KEY = 'xbgd.plant.v1';
 const MUT_AB = '丰硕', MUT_ST = '奇异', MUT_KING = '果王';
@@ -5310,7 +5317,7 @@ function openSowCycleDialog() {
   $('#sowCycleBody').innerHTML = `<div class="purchase-box"><div class="purchase-q">你正在标注：<b>${esc(p.crop)} · ${esc(sourceLabel)}</b>，位置第 ${state.board[p.idx].r + 1} 行第 ${state.board[p.idx].c + 1} 列。</div><div class="purchase-source ${p.type === 'fast' ? 'src-fast' : 'src-slow'}">${esc(sourceSummary)}</div><div class="tiny muted" style="margin-top:5px">请选择这株苗现在属于第几茬；选完才会扣库存并写入成熟日。</div></div>
     <div class="sow-cycle-opts">${opts}</div>
     <div class="note" style="margin-top:9px"><b>本次是${p.type === 'fast' ? '快苗' : '慢苗'}：</b>${p.type === 'fast' ? '第 1 茬按 1 天算，第 2 茬起按作物再熟间隔。' : '第 1 茬按作物首熟，第 2 茬起按作物再熟间隔。'}选错可在下方种植流水撤销最近一条重标。</div>`;
-  $('#sowCycleFoot').innerHTML = `<button class="btn ghost" data-act="sow-cycle-cancel">取消，不记录</button>`;
+  $('#sowCycleFoot').innerHTML = `<span class="dialog-version">版本 ${BUILD_TAG}</span><button class="btn ghost" data-act="sow-cycle-cancel">取消，不记录</button>`;
   $('#maskSowCycle').classList.add('on');
 }
 function closeSowCycleDialog() { ui.sowPending = null; closeMask('#maskSowCycle'); }
@@ -6118,6 +6125,7 @@ function init() {
     setTimeout(() => toast('变异规则已升级为三阶段模型（果王→奇异→丰硕）。概率参数是历史数据的探索估计，可在「规则与异常」查看或修改；规划目标也改为多品类与果王优先。', 5200), 350);
   }
   window.__XBGD__ = {
+    build: BUILD_TAG,
     get state() { return state; }, get preview() { return previewPlan; }, get ui() { return ui; },
     setStateForTests(s) {
       state = hydrateV2(s); rebuildCrops(); invalidatePreview();
